@@ -1,0 +1,186 @@
+/** Drop-in autonomous.cpp sources. The placeholder matches Clyde's sketch exactly. */
+
+export const SAFE_PLACEHOLDER_CPP = `// autonomous.cpp - the autonomous routine. The default is a SAFE PLACEHOLDER: drive zero, arm
+// parked. The owner has not defined the routine yet. To add one:
+//
+//   1. Put state in statics below, reset it in auto_begin().
+//   2. Return left/right (-1000..1000) and arm (-1000..1000, S1) from auto_loop().
+//   3. Do not delay() or loop: this runs every 10 ms control tick.
+//   4. Keep it short and stop at the end (return zeros): the ref's AUTO switch is the on/off,
+//      and the state machine already ends it on KILL, E-STOP, override, battery cut or a silent
+//      ref (REF_TIMEOUT_MS).
+//
+// The commands still pass through drive slew, the arm mapping and the low-battery cut, so a
+// routine cannot jump the motors or ignore a safety stop.
+//
+// AUTO_EXAMPLE_ENABLED (config.h, OFF by default) turns on the tiny example below:
+// forward at 30 % for 1 s, then stop with the arm parked.
+#include <Arduino.h>
+#include "config.h"
+#include "autonomous.h"
+
+void auto_begin() {
+  // Reset any routine state here.
+}
+
+AutoCommand auto_loop(const AutoState &s) {
+  AutoCommand c = {0, 0, 0, true};            // placeholder: stand still, arm parked
+#if AUTO_EXAMPLE_ENABLED
+  if (s.since_ms < 1000) { c.left = 300; c.right = 300; c.park_arm = true; }
+#else
+  (void)s;
+#endif
+  return c;
+}
+
+void auto_end() {
+  // Nothing to clean up. (Called for every way autonomous can end.)
+}
+`;
+
+export const FIRMWARE_EXAMPLE_CPP = `// Firmware example: forward at 30% for 1 s, then stop with the arm parked.
+// This is the AUTO_EXAMPLE_ENABLED path from Clyde's autonomous.cpp, written
+// out so the downloaded file runs without changing config.h.
+#include <Arduino.h>
+#include "config.h"
+#include "autonomous.h"
+
+void auto_begin() {
+  // Reset any routine state here.
+}
+
+AutoCommand auto_loop(const AutoState &s) {
+  AutoCommand c = {0, 0, 0, true};
+  if (s.since_ms < 1000) { c.left = 300; c.right = 300; c.park_arm = true; }
+  return c;
+}
+
+void auto_end() {
+}
+`;
+
+export const CHARGE_AND_POKE_CPP = `// 3-ft Charge & Poke
+// The real robot has no distance sensor. This routine times the drive from
+// s.since_ms. Tune the times on the practice field, then flash this file.
+#include <Arduino.h>
+#include "config.h"
+#include "autonomous.h"
+
+void auto_begin() {
+}
+
+AutoCommand auto_loop(const AutoState &s) {
+  AutoCommand c = {0, 0, 0, true};
+  if (s.batt == BS_CUT || s.batt == BS_SLEEP) {
+    return c;
+  }
+  if (s.since_ms < 2200) {
+    c.left = 450;
+    c.right = 450;
+    c.park_arm = true;
+  } else if (s.since_ms < 2800) {
+    c.left = 0;
+    c.right = 0;
+    c.arm = 1000;
+    c.park_arm = false;
+  } else if (s.since_ms < 4200) {
+    c.left = -400;
+    c.right = -400;
+    c.park_arm = true;
+  }
+  return c;
+}
+
+void auto_end() {
+}
+`;
+
+export const QUALIFICATION_CPP = `// 3-ft Qualification run
+// Drive to the target, poke, turn around, and return across the start line.
+// The real robot has no distance sensors, so this routine is timed with s.since_ms.
+#include <Arduino.h>
+#include "config.h"
+#include "autonomous.h"
+
+void auto_begin() {
+}
+
+AutoCommand auto_loop(const AutoState &s) {
+  AutoCommand c = {0, 0, 0, true};
+  if (s.batt == BS_CUT || s.batt == BS_SLEEP) {
+    return c;
+  }
+  if (s.since_ms < 2800) {
+    c.left = 480;
+    c.right = 480;
+    c.park_arm = true;
+  } else if (s.since_ms < 3600) {
+    c.left = 0;
+    c.right = 0;
+    c.arm = 1000;
+    c.park_arm = false;
+  } else if (s.since_ms < 7480) {
+    c.left = 500;
+    c.right = -500;
+    c.park_arm = true;
+  } else if (s.since_ms < 13000) {
+    c.left = 480;
+    c.right = 480;
+    c.park_arm = true;
+  }
+  return c;
+}
+
+void auto_end() {
+}
+`;
+
+export const FLANKING_ARC_CPP = `// Flanking Arc & Sweep
+// Curved approach, sweep the arm, then stop. Timing uses s.since_ms because
+// the real robot has no position or distance sensors.
+#include <Arduino.h>
+#include "config.h"
+#include "autonomous.h"
+
+void auto_begin() {
+}
+
+AutoCommand auto_loop(const AutoState &s) {
+  AutoCommand c = {0, 0, 0, true};
+  if (s.batt == BS_CUT || s.batt == BS_SLEEP) {
+    return c;
+  }
+  if (s.since_ms < 900) {
+    c.left = 280;
+    c.right = 520;
+    c.park_arm = true;
+  } else if (s.since_ms < 1800) {
+    c.left = 420;
+    c.right = 420;
+    c.park_arm = true;
+  } else if (s.since_ms < 2600) {
+    c.left = 0;
+    c.right = 0;
+    c.arm = 1000;
+    c.park_arm = false;
+  }
+  return c;
+}
+
+void auto_end() {
+}
+`;
+
+export interface AutoTemplate {
+  id: string;
+  label: string;
+  source: string;
+}
+
+export const AUTO_TEMPLATES: AutoTemplate[] = [
+  { id: "placeholder", label: "Safe Placeholder", source: SAFE_PLACEHOLDER_CPP },
+  { id: "example", label: "Firmware Example (30% Forward 1 s)", source: FIRMWARE_EXAMPLE_CPP },
+  { id: "charge", label: "3-ft Charge & Poke", source: CHARGE_AND_POKE_CPP },
+  { id: "qual", label: "3-ft Qualification Run", source: QUALIFICATION_CPP },
+  { id: "flank", label: "Flanking Arc & Sweep", source: FLANKING_ARC_CPP },
+];

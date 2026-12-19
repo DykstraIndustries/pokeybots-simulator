@@ -1,0 +1,25 @@
+{
+  "name": "pokeybots-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pokeybots Capture The Balloon 2D browser simulator — Phase 1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:standalone": "npm run build && node scripts/build-standalone.mjs",
+    "package": "node scripts/package-deliverables.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "planck": "^1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

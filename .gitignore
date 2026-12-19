@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Test / coverage artifacts
+coverage/
+.nyc_output/
+.vitest/
+
+# Vite / local env
+.vite/
+*.local
+.env
+.env.*
+!.env.example
+
+# Packaged deliverables (generated locally)
+pokeybots-simulator-web.zip
+pokeybots-simulator-standalone.html
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*~
