@@ -5,32 +5,94 @@ export interface VisualStep {
   durationMs: number;
   power: number;
   turn: number;
+  left?: number;
+  right?: number;
+  arm?: number;
+  parkArm?: boolean;
 }
 
 export const DEFAULT_VISUAL_STEPS: VisualStep[] = [
-  { kind: "drive", durationMs: 1000, power: 300, turn: 0 },
-  { kind: "arm", durationMs: 600, power: 1000, turn: 0 },
-  { kind: "stop", durationMs: 400, power: 0, turn: 0 },
+  makeVisualStep("drive", 1000),
+  makeVisualStep("arm", 600),
+  makeVisualStep("stop", 400),
 ];
 
 function clampPower(n: number): number {
   return Math.max(-1000, Math.min(1000, Math.round(n)));
 }
 
-function stepCommand(step: VisualStep): { left: number; right: number; arm: number; park: boolean } {
+export function makeVisualStep(kind: VisualStepKind, durationMs?: number): VisualStep {
+  const duration = durationMs ?? (kind === "arm" || kind === "wait" || kind === "stop" ? 500 : 1000);
+  if (kind === "drive") {
+    return { kind, durationMs: duration, power: 400, turn: 0, left: 400, right: 400, arm: 0, parkArm: true };
+  }
+  if (kind === "reverse") {
+    return { kind, durationMs: duration, power: 400, turn: 0, left: -400, right: -400, arm: 0, parkArm: true };
+  }
+  if (kind === "turn") {
+    return { kind, durationMs: duration, power: 350, turn: 350, left: 350, right: -350, arm: 0, parkArm: true };
+  }
+  if (kind === "arc") {
+    return { kind, durationMs: duration, power: 400, turn: 200, left: 600, right: 200, arm: 0, parkArm: true };
+  }
+  if (kind === "arm") {
+    return { kind, durationMs: duration, power: 1000, turn: 0, left: 0, right: 0, arm: 1000, parkArm: false };
+  }
+  return { kind, durationMs: duration, power: 0, turn: 0, left: 0, right: 0, arm: 0, parkArm: true };
+}
+
+export function stepCommand(step: VisualStep): { left: number; right: number; arm: number; park: boolean } {
   const power = clampPower(step.power);
   const turn = clampPower(step.turn);
-  if (step.kind === "drive") return { left: power, right: power, arm: 0, park: true };
-  if (step.kind === "reverse") return { left: -Math.abs(power), right: -Math.abs(power), arm: 0, park: true };
-  if (step.kind === "turn") return { left: turn, right: -turn, arm: 0, park: true };
-  if (step.kind === "arc") {
-    const left = clampPower(power + turn);
-    const right = clampPower(power - turn);
-    return { left, right, arm: 0, park: true };
+  const parkDefault = step.kind !== "arm";
+  const park = step.parkArm ?? parkDefault;
+
+  if (step.kind === "drive") {
+    return {
+      left: clampPower(step.left ?? power),
+      right: clampPower(step.right ?? power),
+      arm: 0,
+      park,
+    };
   }
-  if (step.kind === "arm") return { left: 0, right: 0, arm: Math.abs(power) || 1000, park: false };
-  if (step.kind === "park") return { left: 0, right: 0, arm: 0, park: true };
-  return { left: 0, right: 0, arm: 0, park: true };
+  if (step.kind === "reverse") {
+    return {
+      left: clampPower(step.left ?? -Math.abs(power)),
+      right: clampPower(step.right ?? -Math.abs(power)),
+      arm: 0,
+      park,
+    };
+  }
+  if (step.kind === "turn") {
+    return {
+      left: clampPower(step.left ?? turn),
+      right: clampPower(step.right ?? -turn),
+      arm: 0,
+      park,
+    };
+  }
+  if (step.kind === "arc") {
+    return {
+      left: clampPower(step.left ?? power + turn),
+      right: clampPower(step.right ?? power - turn),
+      arm: 0,
+      park,
+    };
+  }
+  if (step.kind === "arm") {
+    return {
+      left: clampPower(step.left ?? 0),
+      right: clampPower(step.right ?? 0),
+      arm: clampPower(step.arm ?? (Math.abs(power) || 1000)),
+      park: step.parkArm ?? false,
+    };
+  }
+  return {
+    left: clampPower(step.left ?? 0),
+    right: clampPower(step.right ?? 0),
+    arm: clampPower(step.arm ?? 0),
+    park,
+  };
 }
 
 /** Generate drop-in autonomous.cpp from timed visual steps. */
