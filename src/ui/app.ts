@@ -86,6 +86,7 @@ export class App {
   private qualification: QualificationMode | null = null;
   private mixing: MixingLesson | null = null;
   private matchVbat = 3700;
+  private overlayKey = "";
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -452,12 +453,29 @@ export class App {
     ctx.strokeStyle = robot.team === 0 ? "#2f9e44" : "#e8590c";
     ctx.lineWidth = 4;
     ctx.strokeRect(-36, -22, 72, 44);
+    const armPx = robot.armLengthIn * 6;
+    ctx.fillStyle = "#3b3b3b";
+    ctx.beginPath();
+    ctx.arc(36, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#cfd4dc";
+    ctx.beginPath();
+    ctx.arc(36, 0, 2.4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = "#222";
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 5;
+    ctx.lineCap = "butt";
     ctx.beginPath();
     ctx.moveTo(36, 0);
-    ctx.lineTo(36 + robot.armLengthIn * 6, 0);
+    ctx.lineTo(36 + armPx, 0);
     ctx.stroke();
+    ctx.fillStyle = "#d8dde6";
+    ctx.beginPath();
+    ctx.moveTo(36 + armPx + 8, 0);
+    ctx.lineTo(36 + armPx - 2, -5);
+    ctx.lineTo(36 + armPx - 2, 5);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = "#1d2418";
     ctx.font = "12px sans-serif";
     ctx.fillText(`${robot.clearanceMm} mm  ${robot.massKg.toFixed(2)} kg`, -36, 40);
@@ -1012,6 +1030,7 @@ export class App {
     this.acc = 0;
     this.lastCountdown = "";
     this.lastPhase = "";
+    this.overlayKey = "";
     this.loop(performance.now());
   }
 
@@ -1085,25 +1104,45 @@ export class App {
         .join("");
     }
 
-    const overlay = this.root.querySelector("#overlay");
+    const overlay = this.root.querySelector("#overlay") as HTMLElement | null;
+    const play = this.root.querySelector(".play");
     if (!overlay) return;
     if (snap.phase === "roundOver" || snap.phase === "matchOver") {
+      play?.classList.add("ended");
+      this.touch?.setVisible(false);
       overlay.classList.remove("hidden");
       const nextLabel = snap.phase === "matchOver" ? "Play Again" : "Next Round";
-      overlay.innerHTML = `
-        <h2>${snap.message}</h2>
-        <p>Green ${snap.roundScore[0]} · Orange ${snap.roundScore[1]}</p>
-        <p>Match rounds ${snap.roundWins[0]}–${snap.roundWins[1]}</p>
-        <button class="primary" data-next>${nextLabel}</button>
-        <button data-menu2>Menu</button>
-      `;
-      overlay.querySelector("[data-next]")!.addEventListener("click", () => {
-        if (!this.sim) return;
-        void this.beginPlacement(snap.phase === "matchOver" ? "restart" : "next");
-      });
-      overlay.querySelector("[data-menu2]")!.addEventListener("click", () => this.toMenu());
+      const key = `${snap.phase}|${snap.message}|${snap.roundScore[0]}|${snap.roundScore[1]}|${snap.roundWins[0]}|${snap.roundWins[1]}`;
+      // Rebuild only when the result changes. Rewriting innerHTML every frame
+      // destroyed the buttons between pointerdown and click.
+      if (this.overlayKey !== key) {
+        this.overlayKey = key;
+        overlay.innerHTML = `
+          <h2>${snap.message}</h2>
+          <p>Green ${snap.roundScore[0]} · Orange ${snap.roundScore[1]}</p>
+          <p>Match rounds ${snap.roundWins[0]}–${snap.roundWins[1]}</p>
+          <button class="primary" type="button" data-next>${nextLabel}</button>
+          <button type="button" data-menu2>Main Menu</button>
+        `;
+        overlay.querySelector("[data-next]")!.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!this.sim) return;
+          const phase = this.sim.snapshot().phase;
+          void this.beginPlacement(phase === "matchOver" ? "restart" : "next");
+        });
+        overlay.querySelector("[data-menu2]")!.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          this.toMenu();
+        });
+      }
     } else {
+      this.overlayKey = "";
+      play?.classList.remove("ended");
       overlay.classList.add("hidden");
+      overlay.innerHTML = "";
+      this.touch?.setVisible(prefersTouch());
     }
   }
 

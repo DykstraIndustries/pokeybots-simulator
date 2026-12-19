@@ -160,6 +160,11 @@ export class Simulation {
     this.timeRemaining = this.settings.roundSeconds || ROUND_SECONDS;
     this.message = "";
     resetAiMemory();
+    // Keep the rigid parked arm clear of the walls and starting clutter.
+    const midX = (PLAY_LEFT + PLAY_RIGHT) / 2;
+    const midY = (PLAY_TOP + PLAY_BOTTOM) / 2;
+    this.teleportRobot(0, midX - 0.35, midY, 0);
+    this.updateArms();
   }
 
   startQualification(course: QualificationCourse = qualificationCourse(this.robotsCfg[0]?.scale ?? 1)): void {

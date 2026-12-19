@@ -80,6 +80,7 @@ export class KeyboardInput {
   }
 
   private onDown = (e: KeyboardEvent): void => {
+    if (isTypingTarget(e.target)) return;
     this.down.add(e.code);
     if (
       e.code === "Space" ||
@@ -98,4 +99,10 @@ export class KeyboardInput {
   private onBlur = (): void => {
     this.down.clear();
   };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || target.isContentEditable;
 }

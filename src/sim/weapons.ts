@@ -86,7 +86,8 @@ export function weaponPose(robot: Pick<
     const park = robot.angle - 1.15;
     const full = robot.angle + 0.18;
     const angle = park + (full - park) * extension;
-    const length = robot.armLength * (0.55 + 0.45 * extension);
+    // Rigid physical arm: servo travel only rotates the strut. Length never changes.
+    const length = robot.armLength;
     const dir = headingVec(angle);
     return {
       kind: "sweep",
@@ -102,11 +103,12 @@ export function weaponPose(robot: Pick<
     };
   }
 
-  // Servo poking arm: parks along the right-front, then pokes forward.
+  // Servo poking arm: parks along the right-front, then swings forward.
+  // Like a real SG90/MG90S horn, the strut stays a fixed length.
   const park = robot.angle + 0.85;
   const full = robot.angle;
   const angle = park + (full - park) * extension;
-  const length = robot.armLength * (0.42 + 0.58 * extension);
+  const length = robot.armLength;
   const dir = headingVec(angle);
   return {
     kind: "servo",

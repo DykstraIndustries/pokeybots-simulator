@@ -82,7 +82,7 @@ export class AutonomousSandbox {
 
   private render(): void {
     this.root.innerHTML = `
-      <div class="sandbox">
+      <div class="sandbox sandbox-code">
         <div class="sandbox-arena">
           <div class="hud">
             <button data-back>Menu</button>
@@ -127,6 +127,8 @@ export class AutonomousSandbox {
       btn.className = btn.dataset.tab === this.tab ? "selected" : "";
     });
     const body = this.root.querySelector("#sandbox-body")!;
+    body.classList.toggle("sandbox-body-visual", this.tab === "visual");
+    body.classList.toggle("sandbox-body-cpp", this.tab === "cpp");
     if (this.tab === "visual") this.drawVisual(body);
     else this.drawCpp(body);
   }
@@ -172,6 +174,8 @@ export class AutonomousSandbox {
     });
     const code = body.querySelector("#code") as HTMLTextAreaElement;
     code.value = this.source;
+    code.scrollTop = 0;
+    code.setSelectionRange(0, 0);
     this.syncGutter();
     code.addEventListener("input", () => {
       this.templateId = "";

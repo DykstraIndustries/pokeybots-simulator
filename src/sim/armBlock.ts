@@ -220,14 +220,14 @@ export function resolveArmBlock(
 
   const startAngle = fromAngle ?? desired.angle;
   const steps = desired.kind === "needle" ? 1 : 10;
-  let lastFree = poseAt(desired, startAngle, desired.kind === "needle" ? desired.length : desired.length * 0.7);
+  // Rigid arms keep a constant strut length while they swing.
+  let lastFree = poseAt(desired, startAngle, desired.length);
   let blocked = false;
 
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
     const angle = startAngle + (desired.angle - startAngle) * t;
-    const length = desired.kind === "needle" ? desired.length : desired.length * (0.7 + 0.3 * t);
-    const candidate = poseAt(desired, angle, length);
+    const candidate = poseAt(desired, angle, desired.length);
     if (segmentBlocked(candidate, robots, guardians, selfIndex)) {
       blocked = true;
       break;

@@ -424,16 +424,7 @@ export class ArenaRenderer {
       ctx.fillText(String(robot.index + 1), 0, 0);
       ctx.restore();
 
-      ctx.strokeStyle = robot.armBlocked ? "#fa5252" : "#2b2b2b";
-      ctx.lineWidth = robot.weapon === "needle" ? 0.008 : 0.014;
-      ctx.beginPath();
-      ctx.moveTo(pose.baseX, pose.baseY);
-      ctx.lineTo(pose.tipX, pose.tipY);
-      ctx.stroke();
-      ctx.fillStyle = robot.armBlocked ? "#fa5252" : pose.armed ? "#d0d4dc" : "#8a8f99";
-      ctx.beginPath();
-      ctx.arc(pose.tipX, pose.tipY, pose.tipRadius, 0, Math.PI * 2);
-      ctx.fill();
+      this.drawRigidArm(robot, pose);
     });
     if (robot.snagged) {
       this.drawScreenLabel("SNAGGED", robot.x, robot.y - robot.width * 0.95 - robot.index * 0.02, "#ffe066");
@@ -441,6 +432,66 @@ export class ArenaRenderer {
     if (robot.armBlocked) {
       this.drawScreenLabel("BLOCKED", pose.tipX, pose.tipY - 0.05 - robot.index * 0.018, "#ffa8a8");
     }
+  }
+
+  /** Fixed-length servo horn, rigid strut, and poker tip. Length never stretches. */
+  private drawRigidArm(
+    robot: RobotState,
+    pose: { baseX: number; baseY: number; tipX: number; tipY: number; tipRadius: number; armed: boolean },
+  ): void {
+    const ctx = this.ctx;
+    const dx = pose.tipX - pose.baseX;
+    const dy = pose.tipY - pose.baseY;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) return;
+    const ux = dx / len;
+    const uy = dy / len;
+    const px = -uy;
+    const py = ux;
+    const blocked = robot.armBlocked;
+    const strut = blocked ? "#fa5252" : "#2c2c2c";
+    const metal = blocked ? "#ffa8a8" : pose.armed ? "#d8dde6" : "#8a8f99";
+    const hubR = robot.weapon === "needle" ? 0.009 : 0.013;
+    const strutHalf = robot.weapon === "needle" ? 0.0034 : 0.0052;
+    const tipBack = Math.min(len * 0.22, pose.tipRadius * 1.35);
+
+    // Rigid rectangular strut of constant length, from the servo horn to the poker.
+    ctx.fillStyle = strut;
+    ctx.beginPath();
+    ctx.moveTo(pose.baseX + px * strutHalf, pose.baseY + py * strutHalf);
+    ctx.lineTo(pose.tipX - ux * tipBack + px * strutHalf, pose.tipY - uy * tipBack + py * strutHalf);
+    ctx.lineTo(pose.tipX - ux * tipBack - px * strutHalf, pose.tipY - uy * tipBack - py * strutHalf);
+    ctx.lineTo(pose.baseX - px * strutHalf, pose.baseY - py * strutHalf);
+    ctx.closePath();
+    ctx.fill();
+
+    // Servo horn / pivot hub mounted on the chassis nose.
+    ctx.fillStyle = blocked ? "#c92a2a" : "#3b3b3b";
+    ctx.beginPath();
+    ctx.arc(pose.baseX, pose.baseY, hubR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#cfd4dc";
+    ctx.beginPath();
+    ctx.arc(pose.baseX, pose.baseY, hubR * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = blocked ? "#fa5252" : "#1a1a1a";
+    ctx.lineWidth = 0.0024;
+    ctx.beginPath();
+    ctx.moveTo(pose.baseX - px * hubR * 0.85, pose.baseY - py * hubR * 0.85);
+    ctx.lineTo(pose.baseX + px * hubR * 0.85, pose.baseY + py * hubR * 0.85);
+    ctx.stroke();
+
+    // Fixed needle / poker tip. The drawn point is the physics collider tip.
+    ctx.fillStyle = metal;
+    ctx.beginPath();
+    ctx.moveTo(pose.tipX, pose.tipY);
+    ctx.lineTo(pose.tipX - ux * tipBack + px * pose.tipRadius * 0.72, pose.tipY - uy * tipBack + py * pose.tipRadius * 0.72);
+    ctx.lineTo(pose.tipX - ux * tipBack - px * pose.tipRadius * 0.72, pose.tipY - uy * tipBack - py * pose.tipRadius * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(pose.tipX, pose.tipY, pose.tipRadius * 0.28, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   private drawScreenLabel(text: string, x: number, y: number, color: string): void {
