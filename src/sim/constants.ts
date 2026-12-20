@@ -1,0 +1,72 @@
+/** Real-world scale. Physics uses meters, kilograms, seconds. */
+
+export const IN = 0.0254;
+export const FT = 0.3048;
+export const LB = 0.45359237;
+
+/** Outer plywood field, including the 2×4 border. Landscape 8 ft × 4 ft. */
+export const FIELD_LENGTH = 8 * FT;
+export const FIELD_WIDTH = 4 * FT;
+
+/** Nominal 2×4 laid as a low wall: 1.5 in thick. */
+export const WALL_THICKNESS = 1.5 * IN;
+
+export const PLAY_LEFT = WALL_THICKNESS;
+export const PLAY_RIGHT = FIELD_LENGTH - WALL_THICKNESS;
+export const PLAY_TOP = WALL_THICKNESS;
+export const PLAY_BOTTOM = FIELD_WIDTH - WALL_THICKNESS;
+export const PLAY_LENGTH = PLAY_RIGHT - PLAY_LEFT;
+export const PLAY_HEIGHT = PLAY_BOTTOM - PLAY_TOP;
+
+/** Green / Orange opponent zones: 1.5 ft deep from each back wall. */
+export const ZONE_DEPTH = 1.5 * FT;
+
+export const OBSTACLE_STRIP_LENGTH = 4 * FT;
+export const OBSTACLE_STRIP_WIDTH = 3 * IN;
+export const SMALL_CUBE = 10 * 0.001;
+export const LARGE_CUBE = 30 * 0.001;
+
+export const GUARDIAN_SIZE = 6 * IN;
+export const GUARDIAN_MASS = 0.5 * LB;
+
+export const ROBOT_LENGTH = 7.2 * IN;
+export const ROBOT_WIDTH = 5.6 * IN;
+export const ROBOT_MASS = 0.3;
+export const WHEELBASE = 5.0 * IN;
+export const MAX_SPEED = 0.62;
+export const MAX_REVERSE = 0.5;
+/** Scales differential turn so a full-stick spin is controllable on a keyboard. */
+export const TURN_SCALE = 0.34;
+
+export const BALLOON_RADIUS = 1.7 * IN;
+export const NEUTRAL_RADIUS = 2.0 * IN;
+export const BASE_RADIUS = 2.6 * IN;
+
+export const STICK_DEADBAND = 15;
+export const MOTOR_DEADBAND = 10;
+export const STICK_MAX = 255;
+export const AUX_SCALE = 0.4;
+export const DRIVE_ACCEL_PER_S = 638;
+export const DRIVE_DECEL_PER_S = 1275;
+/** Tank reverse counts as reversing once both sides are below this PWM. */
+export const REVERSE_THRESHOLD = -26;
+
+export const SERVO_MIN_US = 1000;
+export const SERVO_MAX_US = 1500;
+export const ARM_MAX_DEG = 180;
+export const SERVO_SLEW_US_PER_SEC = 4000;
+export const TRIGGER_LIVE_MAX = 50;
+
+export const ROUND_SECONDS = 180;
+export const COUNTDOWN_SECONDS = 5;
+export const BASE_POINTS = 10;
+export const BALLOON_POINTS = 1;
+
+export const SIM_HZ = 60;
+export const SIM_DT = 1 / SIM_HZ;
+
+export const TEAM_GREEN = 0;
+export const TEAM_ORANGE = 1;
+
+export const GREEN_ZONE_COLOR = "rgba(92, 168, 78, 0.28)";
+export const ORANGE_ZONE_COLOR = "rgba(232, 132, 48, 0.30)";
