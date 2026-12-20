@@ -4,7 +4,7 @@ export const SAFE_PLACEHOLDER_CPP = `// autonomous.cpp - the autonomous routine.
 // parked. The owner has not defined the routine yet. To add one:
 //
 //   1. Put state in statics below, reset it in auto_begin().
-//   2. Return left/right (-1000..1000) and arm (-1000..1000, S1) from auto_loop().
+//   2. Return left/right (-255..255) and arm (0..180 degrees, S1) from auto_loop().
 //   3. Do not delay() or loop: this runs every 10 ms control tick.
 //   4. Keep it short and stop at the end (return zeros): the ref's AUTO switch is the on/off,
 //      and the state machine already ends it on KILL, E-STOP, override, battery cut or a silent
@@ -26,7 +26,7 @@ void auto_begin() {
 AutoCommand auto_loop(const AutoState &s) {
   AutoCommand c = {0, 0, 0, true};            // placeholder: stand still, arm parked
 #if AUTO_EXAMPLE_ENABLED
-  if (s.since_ms < 1000) { c.left = 300; c.right = 300; c.park_arm = true; }
+  if (s.since_ms < 1000) { c.left = 77; c.right = 77; c.park_arm = true; }
 #else
   (void)s;
 #endif
@@ -38,7 +38,7 @@ void auto_end() {
 }
 `;
 
-export const FIRMWARE_EXAMPLE_CPP = `// Firmware example: forward at 30% for 1 s, then stop with the arm parked.
+export const FIRMWARE_EXAMPLE_CPP = `// Firmware example: forward at 30% (77 of 255) for 1 s, then stop with the arm parked.
 // This is the AUTO_EXAMPLE_ENABLED path from Clyde's autonomous.cpp, written
 // out so the downloaded file runs without changing config.h.
 #include <Arduino.h>
@@ -51,7 +51,7 @@ void auto_begin() {
 
 AutoCommand auto_loop(const AutoState &s) {
   AutoCommand c = {0, 0, 0, true};
-  if (s.since_ms < 1000) { c.left = 300; c.right = 300; c.park_arm = true; }
+  if (s.since_ms < 1000) { c.left = 77; c.right = 77; c.park_arm = true; }
   return c;
 }
 
@@ -75,17 +75,17 @@ AutoCommand auto_loop(const AutoState &s) {
     return c;
   }
   if (s.since_ms < 2200) {
-    c.left = 450;
-    c.right = 450;
+    c.left = 115;
+    c.right = 115;
     c.park_arm = true;
   } else if (s.since_ms < 2800) {
     c.left = 0;
     c.right = 0;
-    c.arm = 1000;
+    c.arm = 180;
     c.park_arm = false;
   } else if (s.since_ms < 4200) {
-    c.left = -400;
-    c.right = -400;
+    c.left = -102;
+    c.right = -102;
     c.park_arm = true;
   }
   return c;
@@ -111,21 +111,21 @@ AutoCommand auto_loop(const AutoState &s) {
     return c;
   }
   if (s.since_ms < 2800) {
-    c.left = 480;
-    c.right = 480;
+    c.left = 122;
+    c.right = 122;
     c.park_arm = true;
   } else if (s.since_ms < 3600) {
     c.left = 0;
     c.right = 0;
-    c.arm = 1000;
+    c.arm = 180;
     c.park_arm = false;
   } else if (s.since_ms < 7480) {
-    c.left = 500;
-    c.right = -500;
+    c.left = 128;
+    c.right = -128;
     c.park_arm = true;
   } else if (s.since_ms < 13000) {
-    c.left = 480;
-    c.right = 480;
+    c.left = 122;
+    c.right = 122;
     c.park_arm = true;
   }
   return c;
@@ -151,17 +151,17 @@ AutoCommand auto_loop(const AutoState &s) {
     return c;
   }
   if (s.since_ms < 900) {
-    c.left = 280;
-    c.right = 520;
+    c.left = 71;
+    c.right = 133;
     c.park_arm = true;
   } else if (s.since_ms < 1800) {
-    c.left = 420;
-    c.right = 420;
+    c.left = 107;
+    c.right = 107;
     c.park_arm = true;
   } else if (s.since_ms < 2600) {
     c.left = 0;
     c.right = 0;
-    c.arm = 1000;
+    c.arm = 180;
     c.park_arm = false;
   }
   return c;

@@ -12,7 +12,10 @@ import {
   PLAY_TOP,
   ROBOT_LENGTH,
   ROBOT_WIDTH,
+  ARM_MAX_DEG,
+  REVERSE_THRESHOLD,
   ROUND_SECONDS,
+  SERVO_MAX_US,
   SERVO_MIN_US,
   SIM_DT,
   TURN_SCALE,
@@ -29,7 +32,7 @@ import {
   updateAnchoredBalloon,
   updateDetachedBalloon,
 } from "./balloons";
-import { mixDrive, mixTank, motorCommand, motorPercent, slewMotors } from "./driveMixer";
+import { mixDrive, mixTank, motorCommand, motorPwm, slewMotors } from "./driveMixer";
 import { clamp, dist } from "./math";
 import { cubeInteraction, snagDriveScale } from "./clearance";
 import { clampGuardian, cloneGuardians } from "./defaults";
@@ -456,11 +459,11 @@ export class Simulation {
       servoUs: inner.servoUs,
       trigger: inner.trigger,
       motors: {
-        left: motorPercent(inner.motors.left),
-        right: motorPercent(inner.motors.right),
-        arm: Math.round(((inner.servoUs - SERVO_MIN_US) / 500) * 100),
-        targetLeft: motorPercent(inner.motors.left),
-        targetRight: motorPercent(inner.motors.right),
+        left: motorPwm(inner.motors.left),
+        right: motorPwm(inner.motors.right),
+        arm: Math.round(((inner.servoUs - SERVO_MIN_US) / (SERVO_MAX_US - SERVO_MIN_US)) * ARM_MAX_DEG),
+        targetLeft: motorPwm(inner.motors.left),
+        targetRight: motorPwm(inner.motors.right),
       },
       score: inner.score,
       clearanceMm: inner.cfg.clearanceMm,
@@ -517,7 +520,7 @@ export class Simulation {
     const speedMul = inner.cfg.speedMul * agility;
     const turnMul = inner.cfg.turnMul * agility;
     const reversing = input.tank
-      ? input.tank.left < -100 && input.tank.right < -100
+      ? input.tank.left < REVERSE_THRESHOLD && input.tank.right < REVERSE_THRESHOLD
       : input.throttle < -0.1;
     const snagScale = snagDriveScale(inner.snagged, reversing);
     const vL = left * (left >= 0 ? MAX_SPEED : MAX_REVERSE) * speedMul * snagScale;

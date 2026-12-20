@@ -1,7 +1,7 @@
 import {
-  ACCEL_UNITS_PER_SEC,
   AUX_SCALE,
-  DECEL_UNITS_PER_SEC,
+  DRIVE_ACCEL_PER_S,
+  DRIVE_DECEL_PER_S,
   MOTOR_DEADBAND,
   STICK_DEADBAND,
   STICK_MAX,
@@ -19,7 +19,7 @@ export interface SlewState {
   right: number;
 }
 
-/** Map a −1…1 stick axis into firmware −1000…1000 units. */
+/** Map a −1…1 stick axis into firmware −255…255 PWM units. */
 export function stickToUnits(axis: number): number {
   return clamp(axis, -1, 1) * STICK_MAX;
 }
@@ -40,7 +40,7 @@ export function mixTank(left: number, right: number, deadband = MOTOR_DEADBAND):
  * Firmware arcade mix (remote rev 0.4):
  *   left  = throttle + turn
  *   right = throttle − turn
- * If either side exceeds ±1000, both sides scale down together.
+ * If either side exceeds ±255, both sides scale down together.
  * Positive turn is a right turn.
  */
 export interface ArcadeBreakdown {
@@ -148,7 +148,7 @@ export function slewMotors(
   mode: DriveMode,
 ): SlewState {
   if (mode === "easy") {
-    const rate = 8000;
+    const rate = 2040;
     return {
       left: slewAxis(current.left, target.left, dt, rate, rate),
       right: slewAxis(current.right, target.right, dt, rate, rate),
@@ -159,15 +159,15 @@ export function slewMotors(
       current.left,
       target.left,
       dt,
-      ACCEL_UNITS_PER_SEC,
-      DECEL_UNITS_PER_SEC,
+      DRIVE_ACCEL_PER_S,
+      DRIVE_DECEL_PER_S,
     ),
     right: slewAxis(
       current.right,
       target.right,
       dt,
-      ACCEL_UNITS_PER_SEC,
-      DECEL_UNITS_PER_SEC,
+      DRIVE_ACCEL_PER_S,
+      DRIVE_DECEL_PER_S,
     ),
   };
 }
@@ -183,6 +183,7 @@ export function motorCommand(units: number, mode: DriveMode): number {
   return Math.sign(live) * clamp(mapped, 0, 1);
 }
 
-export function motorPercent(units: number): number {
-  return Math.round((units / STICK_MAX) * 100);
+/** Rounded firmware PWM for HUD / telemetry, still in −255…255. */
+export function motorPwm(units: number): number {
+  return Math.round(clamp(units, -STICK_MAX, STICK_MAX));
 }

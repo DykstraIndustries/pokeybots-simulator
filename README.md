@@ -57,7 +57,7 @@ AutoCommand auto_loop(const AutoState &s);
 void auto_end();
 ```
 
-`AutoState` provides `now_ms`, `since_ms`, `vbat_mv`, and `batt`. `AutoCommand` returns tank `left` / `right` (−1000…1000), servo S1 `arm`, and `park_arm`. Copy or download `autonomous.cpp` from the sandbox and drop it into the Arduino sketch.
+`AutoState` provides `now_ms`, `since_ms`, `vbat_mv`, and `batt`. `AutoCommand` returns tank `left` / `right` as `int16_t` PWM (−255…255), servo S1 `arm` as `uint8_t` degrees (0 = park / 1000 µs, 180 = full poke / 1500 µs), and `park_arm`. Copy or download `autonomous.cpp` from the sandbox and drop it into the Arduino sketch.
 
 The real robot has no position or distance sensors. Routines time themselves with `s.since_ms`. `auto_loop` runs every 10 ms; do not use `delay()`.
 

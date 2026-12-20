@@ -1,6 +1,6 @@
 import {
-  ACCEL_UNITS_PER_SEC,
-  DECEL_UNITS_PER_SEC,
+  DRIVE_ACCEL_PER_S,
+  DRIVE_DECEL_PER_S,
   MAX_SPEED,
   SIM_DT,
   STICK_DEADBAND,
@@ -67,7 +67,7 @@ export class MixingLesson {
           <div class="lesson-card">
             <h2>Virtual joystick</h2>
             <canvas id="stick" width="280" height="280"></canvas>
-            <p class="builder-hint">Drag the pad or use WASD. The shaded ring is the 60/1000 stick deadband.</p>
+            <p class="builder-hint">Drag the pad or use WASD. The shaded ring is the 15/255 stick deadband.</p>
             <div class="sandbox-toolbar">
               <button data-aux>AUX 40% Precision</button>
               <button data-slew class="selected">Show Firmware Slew</button>
@@ -84,10 +84,10 @@ export class MixingLesson {
             <h2>Live firmware math</h2>
             <pre class="math-board" id="math"></pre>
             <div class="motor-gauges">
-              <div><span>Left target</span><meter id="lt" min="-1000" max="1000"></meter><strong id="ltv">0</strong></div>
-              <div><span>Left slewed</span><meter id="ls" min="-1000" max="1000"></meter><strong id="lsv">0</strong></div>
-              <div><span>Right target</span><meter id="rt" min="-1000" max="1000"></meter><strong id="rtv">0</strong></div>
-              <div><span>Right slewed</span><meter id="rs" min="-1000" max="1000"></meter><strong id="rsv">0</strong></div>
+              <div><span>Left target</span><meter id="lt" min="-255" max="255"></meter><strong id="ltv">0</strong></div>
+              <div><span>Left slewed</span><meter id="ls" min="-255" max="255"></meter><strong id="lsv">0</strong></div>
+              <div><span>Right target</span><meter id="rt" min="-255" max="255"></meter><strong id="rtv">0</strong></div>
+              <div><span>Right slewed</span><meter id="rs" min="-255" max="255"></meter><strong id="rsv">0</strong></div>
             </div>
           </div>
           <div class="lesson-card">
@@ -166,7 +166,7 @@ export class MixingLesson {
       this.turn = 0;
     } else if (id === "arc") {
       this.throttle = 1;
-      this.turn = 0.45;
+      this.turn = 115 / 255;
     } else if (id === "spin") {
       this.throttle = 0;
       this.turn = 1;
@@ -176,7 +176,7 @@ export class MixingLesson {
     } else {
       this.throttle = 1;
       this.turn = 0;
-      this.motors = { left: 1000, right: 1000 };
+      this.motors = { left: 255, right: 255 };
     }
   }
 
@@ -255,15 +255,15 @@ export class MixingLesson {
     if (math) {
       math.textContent = [
         `Raw stick     throttle ${Math.round(b.rawThrottle)}   turn ${Math.round(b.rawTurn)}`,
-        `Deadband 60   throttle ${Math.round(b.throttle)}   turn ${Math.round(b.turn)}`,
+        `Deadband 15   throttle ${Math.round(b.throttle)}   turn ${Math.round(b.turn)}`,
         `left  = throttle + turn = ${Math.round(b.throttle)} + ${Math.round(b.turn)} = ${Math.round(b.leftUnscaled)}`,
         `right = throttle − turn = ${Math.round(b.throttle)} − ${Math.round(b.turn)} = ${Math.round(b.rightUnscaled)}`,
         b.scaled
           ? `Scale both by ${STICK_MAX}/${Math.round(b.peak)} = ${b.scale.toFixed(3)} so turning stays smooth at full throttle`
-          : `Peak ${Math.round(b.peak)} ≤ 1000, no proportional scale`,
+          : `Peak ${Math.round(b.peak)} ≤ 255, no proportional scale`,
         b.aux ? `AUX precision × ${b.auxScale.toFixed(2)}` : "AUX off",
         `Target motors  L ${Math.round(b.left)}   R ${Math.round(b.right)}`,
-        `Slew  accel ${ACCEL_UNITS_PER_SEC}/s (0→full in 0.4 s), decel ${DECEL_UNITS_PER_SEC}/s, reverse passes through 0`,
+        `Slew  accel ${DRIVE_ACCEL_PER_S}/s (0→full in 0.4 s), decel ${DRIVE_DECEL_PER_S}/s, reverse passes through 0`,
         `Slewed motors  L ${Math.round(this.motors.left)}   R ${Math.round(this.motors.right)}`,
       ].join("\n");
     }
@@ -323,7 +323,7 @@ export class MixingLesson {
     ctx.fillStyle = "#fff3bf";
     ctx.font = "12px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("deadband 60", cx, cy + deadR + 16);
+    ctx.fillText("deadband 15", cx, cy + deadR + 16);
   }
 
   private drawPreview(left: number, right: number): void {

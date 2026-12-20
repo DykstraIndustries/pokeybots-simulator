@@ -27,8 +27,11 @@ export interface AutoState {
 }
 
 export interface AutoCommand {
+  /** int16_t tank PWM, −255…255. */
   left: number;
+  /** int16_t tank PWM, −255…255. */
   right: number;
+  /** uint8_t servo S1 angle in degrees, 0 = park, 180 = full poke. */
   arm: number;
   park_arm: boolean;
 }
@@ -57,11 +60,12 @@ export function battStateName(batt: BattState): string {
 }
 
 export function clampAutoCommand(cmd: AutoCommand): AutoCommand {
-  const clamp = (n: number) => Math.max(-1000, Math.min(1000, Math.round(n)));
+  const clampPwm = (n: number) => Math.max(-255, Math.min(255, Math.round(n)));
+  const clampArm = (n: number) => Math.max(0, Math.min(180, Math.round(n)));
   return {
-    left: clamp(cmd.left),
-    right: clamp(cmd.right),
-    arm: clamp(cmd.arm),
+    left: clampPwm(cmd.left),
+    right: clampPwm(cmd.right),
+    arm: clampArm(cmd.arm),
     park_arm: Boolean(cmd.park_arm),
   };
 }

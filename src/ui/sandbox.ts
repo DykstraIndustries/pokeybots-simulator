@@ -333,9 +333,9 @@ export class AutonomousSandbox {
         <strong class="hint-target" tabindex="0">${index + 1}. ${STEP_LABELS[step.kind]}</strong>
         <button type="button" class="hint-q" data-step-hint>?</button>
         <label data-param="durationMs">Duration ms <input data-k="durationMs" type="number" min="10" step="10" value="${step.durationMs}" /></label>
-        <label data-param="left">Left speed <input data-k="left" type="number" min="-1000" max="1000" step="10" value="${cmd.left}" /></label>
-        <label data-param="right">Right speed <input data-k="right" type="number" min="-1000" max="1000" step="10" value="${cmd.right}" /></label>
-        <label data-param="arm">Arm angle <input data-k="arm" type="number" min="-1000" max="1000" step="10" value="${cmd.arm}" /></label>
+        <label data-param="left">Left speed <input data-k="left" type="number" min="-255" max="255" step="1" value="${cmd.left}" /></label>
+        <label data-param="right">Right speed <input data-k="right" type="number" min="-255" max="255" step="1" value="${cmd.right}" /></label>
+        <label data-param="arm">Arm angle <input data-k="arm" type="number" min="0" max="180" step="1" value="${cmd.arm}" /></label>
         <label data-param="parkArm" class="checkline"><input data-k="parkArm" type="checkbox" ${cmd.park ? "checked" : ""} /> Park Arm</label>
         <button data-del>Remove</button>
       `;
@@ -495,7 +495,7 @@ export class AutonomousSandbox {
     this.setTelem("batt", battStateName(batt));
     this.setTelem("left", String(c.left));
     this.setTelem("right", String(c.right));
-    this.setTelem("arm", String(c.arm));
+    this.setTelem("arm", `${c.arm}°`);
     this.setTelem("park_arm", c.park_arm ? "true" : "false");
     const diag = this.root.querySelector("#diag");
     if (diag && this.session.diagnostics.length) diag.textContent = formatDiagnostics(this.session.diagnostics);

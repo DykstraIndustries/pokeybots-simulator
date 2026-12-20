@@ -42,15 +42,18 @@ export const BALLOON_RADIUS = 1.7 * IN;
 export const NEUTRAL_RADIUS = 2.0 * IN;
 export const BASE_RADIUS = 2.6 * IN;
 
-export const STICK_DEADBAND = 60;
-export const MOTOR_DEADBAND = 40;
-export const STICK_MAX = 1000;
+export const STICK_DEADBAND = 15;
+export const MOTOR_DEADBAND = 10;
+export const STICK_MAX = 255;
 export const AUX_SCALE = 0.4;
-export const ACCEL_UNITS_PER_SEC = 2500;
-export const DECEL_UNITS_PER_SEC = 5000;
+export const DRIVE_ACCEL_PER_S = 638;
+export const DRIVE_DECEL_PER_S = 1275;
+/** Tank reverse counts as reversing once both sides are below this PWM. */
+export const REVERSE_THRESHOLD = -26;
 
 export const SERVO_MIN_US = 1000;
 export const SERVO_MAX_US = 1500;
+export const ARM_MAX_DEG = 180;
 export const SERVO_SLEW_US_PER_SEC = 4000;
 export const TRIGGER_LIVE_MAX = 50;
 

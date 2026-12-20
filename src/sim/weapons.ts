@@ -26,12 +26,11 @@ export function servoTargetUs(trigger: number): number {
   return SERVO_MIN_US + t * (SERVO_MAX_US - SERVO_MIN_US);
 }
 
-/** Map autonomous S1 command (−1000…1000) onto the simulator servo range. */
+/** Map autonomous S1 degrees (0…180) onto the simulator servo range. */
 export function servoTargetFromArmUnits(arm: number, parkArm: boolean): number {
   if (parkArm) return SERVO_MIN_US;
-  const units = clamp(arm, -1000, 1000);
-  if (units <= 0) return SERVO_MIN_US;
-  return SERVO_MIN_US + (units / 1000) * (SERVO_MAX_US - SERVO_MIN_US);
+  const deg = clamp(arm, 0, 180);
+  return SERVO_MIN_US + (deg / 180) * (SERVO_MAX_US - SERVO_MIN_US);
 }
 
 export function slewServo(currentUs: number, targetUs: number, dt: number): number {

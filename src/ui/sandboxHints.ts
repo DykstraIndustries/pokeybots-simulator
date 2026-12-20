@@ -5,27 +5,27 @@ export const STEP_HINTS: Record<VisualStepKind, HintContent> = {
   drive: {
     title: "Drive Forward",
     body: "Both wheels spin forward for the chosen time. The real robot rolls straight ahead. It cannot see walls or balloons, so the time is what decides how far it goes.",
-    example: "1000 ms at speed 400 ≈ a short straight dash",
+    example: "1000 ms at speed 102 ≈ a short straight dash",
   },
   reverse: {
     title: "Drive Reverse",
     body: "Both wheels spin backward. Use this to back away after a poke or to return toward your start line.",
-    example: "800 ms reverse at speed 350",
+    example: "800 ms reverse at speed 89",
   },
   turn: {
     title: "Turn",
     body: "The wheels spin in opposite directions so the robot pivots in place. Positive turn turns right; negative turn turns left.",
-    example: "turn 400 for 500 ms ≈ a right pivot",
+    example: "left 89, right -89 for 500 ms ≈ a right pivot",
   },
   arc: {
     title: "Arc",
     body: "The robot drives forward while turning, like a car taking a curve. One wheel runs faster than the other.",
-    example: "power 400, turn 200 for 900 ms",
+    example: "left 153, right 51 for 900 ms",
   },
   arm: {
     title: "Extend / Sweep Arm",
     body: "The servo arm swings out from its parked side position toward the front of the robot so the poker can pop a balloon. The robot usually sits still while the arm moves.",
-    example: "arm 1000 for 600 ms swings the arm fully out",
+    example: "arm 180 for 600 ms swings the arm fully out",
   },
   park: {
     title: "Park Arm",
@@ -51,19 +51,19 @@ export const PARAM_HINTS = {
     example: "1500 ms means this step runs for 1.5 seconds",
   },
   left: {
-    title: "Left speed (−1000…1000)",
-    body: "Power for the left drive motor. 1000 is full forward, −1000 is full reverse, 0 is stopped. If left and right differ, the robot turns.",
-    example: "left 400, right 400 drives straight",
+    title: "Left speed (−255…255)",
+    body: "Power for the left drive motor. 255 is full forward, −255 is full reverse, 0 is stopped. If left and right differ, the robot turns.",
+    example: "left 102, right 102 drives straight",
   },
   right: {
-    title: "Right speed (−1000…1000)",
-    body: "Power for the right drive motor. Same scale as left: −1000 to 1000. A slower right wheel makes the robot curve right.",
-    example: "left 500, right 250 makes a right arc",
+    title: "Right speed (−255…255)",
+    body: "Power for the right drive motor. Same scale as left: −255 to 255. A slower right wheel makes the robot curve right.",
+    example: "left 128, right 64 makes a right arc",
   },
   arm: {
-    title: "Arm angle (−1000…1000)",
-    body: "Servo S1 command. 0 is parked / relaxed in many routines, 1000 swings the arm fully out to poke. Negative values are allowed but classroom robots usually use 0 to 1000.",
-    example: "arm 1000 with park_arm false",
+    title: "Arm angle (0…180°)",
+    body: "Servo S1 angle in degrees. 0 is parked (1000 µs) and 180 is a full poke (1500 µs).",
+    example: "arm 180 with park_arm false",
   },
   parkArm: {
     title: "Park Arm toggle",
@@ -90,18 +90,18 @@ export const TELEMETRY_HINTS: Record<string, HintContent> = {
   },
   left: {
     title: "left",
-    body: "The left motor command your code last returned, from −1000 to 1000. This is c.left after auto_loop runs.",
-    example: "c.left = 450;",
+    body: "The left motor command your code last returned, from −255 to 255. This is c.left after auto_loop runs.",
+    example: "c.left = 115;",
   },
   right: {
     title: "right",
-    body: "The right motor command your code last returned, from −1000 to 1000. This is c.right after auto_loop runs.",
-    example: "c.right = 450;",
+    body: "The right motor command your code last returned, from −255 to 255. This is c.right after auto_loop runs.",
+    example: "c.right = 115;",
   },
   arm: {
     title: "arm",
-    body: "The servo S1 command from −1000 to 1000. Higher values swing the rigid arm out toward the poke position.",
-    example: "c.arm = 1000;",
+    body: "The servo S1 angle in degrees, from 0 to 180. 0 is parked and 180 swings the rigid arm fully out to poke.",
+    example: "c.arm = 180;",
   },
   park_arm: {
     title: "park_arm",
@@ -129,7 +129,7 @@ export const CPP_HINTS: Record<string, HintContent> = {
   since_ms: {
     title: "s.since_ms",
     body: "How many milliseconds this run has been going. Compare it with if / else if to make a timed sequence, because the robot cannot measure distance.",
-    example: "if (s.since_ms < 1200) { c.left = 400; c.right = 400; }",
+    example: "if (s.since_ms < 1200) { c.left = 102; c.right = 102; }",
   },
   batt: {
     title: "s.batt / BS_CUT",
@@ -138,13 +138,13 @@ export const CPP_HINTS: Record<string, HintContent> = {
   },
   drive: {
     title: "c.left & c.right",
-    body: "Tank drive commands from −1000 to 1000. Equal positive values drive straight. Opposite signs spin the robot. These skip the arcade joystick mix.",
-    example: "c.left = 400; c.right = 400;",
+    body: "Tank drive commands from −255 to 255. Equal positive values drive straight. Opposite signs spin the robot. These skip the arcade joystick mix.",
+    example: "c.left = 102; c.right = 102;",
   },
   arm: {
     title: "c.arm",
-    body: "Servo S1 command. 0 keeps the arm quiet; 1000 swings the rigid poker out. Set park_arm to false when you want this value to move the arm.",
-    example: "c.arm = 1000;\nc.park_arm = false;",
+    body: "Servo S1 angle in degrees. 0 parks the arm; 180 swings the rigid poker fully out. Set park_arm to false when you want this value to move the arm.",
+    example: "c.arm = 180;\nc.park_arm = false;",
   },
   park_arm: {
     title: "c.park_arm",

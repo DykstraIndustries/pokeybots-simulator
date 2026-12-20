@@ -520,10 +520,10 @@ export class ArenaRenderer {
       const x = ox + 8;
       const y = oy + 16 + i * 16;
       ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.fillRect(x - 4, y - 12, 168, 16);
+      ctx.fillRect(x - 4, y - 12, 188, 16);
       ctx.fillStyle = "#f8f9fa";
       ctx.fillText(
-        `R${i + 1} L${robot.motors.left}% R${robot.motors.right}% A${robot.motors.arm}%`,
+        `R${i + 1} L ${robot.motors.left} R ${robot.motors.right} A ${robot.motors.arm}°`,
         x,
         y,
       );

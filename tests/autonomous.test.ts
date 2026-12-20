@@ -39,8 +39,8 @@ describe("autonomous C++ runner", () => {
     expect(withFlag.ok).toBe(true);
     withFlag.runBegin();
     expect(withFlag.runLoop({ now_ms: 0, since_ms: 0, vbat_mv: 3700, batt: BattState.BS_OK })).toEqual({
-      left: 300,
-      right: 300,
+      left: 77,
+      right: 77,
       arm: 0,
       park_arm: true,
     });
@@ -52,8 +52,8 @@ describe("autonomous C++ runner", () => {
     });
 
     const expanded = loopOnce(FIRMWARE_EXAMPLE_CPP, 400);
-    expect(expanded.left).toBe(300);
-    expect(expanded.right).toBe(300);
+    expect(expanded.left).toBe(77);
+    expect(expanded.right).toBe(77);
   });
 
   it("keeps static state across ticks and resets it in auto_begin", () => {
@@ -122,16 +122,16 @@ describe("autonomous C++ runner", () => {
       void auto_begin() {}
       AutoCommand auto_loop(const AutoState &s) {
         AutoCommand c = {0, 0, 0, true};
-        c.left = constrain(1800, -1000, 1000);
-        c.right = constrain(-1400, -1000, 1000);
+        c.left = constrain(400, -255, 255);
+        c.right = constrain(-400, -255, 255);
         (void)s;
         return c;
       }
       void auto_end() {}
     `;
     const cmd = loopOnce(source, 0);
-    expect(cmd.left).toBe(1000);
-    expect(cmd.right).toBe(-1000);
+    expect(cmd.left).toBe(255);
+    expect(cmd.right).toBe(-255);
   });
 
   it("honors park_arm and maps S1 through the servo range", () => {
@@ -139,7 +139,7 @@ describe("autonomous C++ runner", () => {
       void auto_begin() {}
       AutoCommand auto_loop(const AutoState &s) {
         AutoCommand c = {0, 0, 0, false};
-        c.arm = 1000;
+        c.arm = 180;
         c.park_arm = s.since_ms < 50;
         return c;
       }
@@ -151,8 +151,9 @@ describe("autonomous C++ runner", () => {
 
     const poking = loopOnce(source, 80);
     expect(poking.park_arm).toBe(false);
-    expect(poking.arm).toBe(1000);
+    expect(poking.arm).toBe(180);
     expect(servoTargetFromArmUnits(poking.arm, poking.park_arm)).toBe(1500);
+    expect(servoTargetFromArmUnits(90, false)).toBe(1250);
   });
 
   it("forces a safety stop on BS_CUT even if the routine commands drive", () => {
@@ -161,7 +162,7 @@ describe("autonomous C++ runner", () => {
     session.start(0);
     const cut = session.stepTick(3250, BattState.BS_CUT);
     expect(cut.command).toEqual({ left: 0, right: 0, arm: 0, park_arm: true });
-    expect(applyBatterySafety({ left: 300, right: 300, arm: 1000, park_arm: false }, BattState.BS_CUT)).toEqual({
+    expect(applyBatterySafety({ left: 77, right: 77, arm: 180, park_arm: false }, BattState.BS_CUT)).toEqual({
       left: 0,
       right: 0,
       arm: 0,
@@ -178,20 +179,30 @@ describe("autonomous C++ runner", () => {
       expect(routine.ok, routine.diagnostics.map((d) => `${d.line}: ${d.message}`).join("; ")).toBe(true);
     }
     const generated = generateAutonomousCpp([
-      { kind: "drive", durationMs: 1000, power: 300, turn: 0 },
-      { kind: "arm", durationMs: 500, power: 1000, turn: 0 },
+      { kind: "drive", durationMs: 1000, power: 77, turn: 0 },
+      { kind: "arm", durationMs: 500, power: 180, turn: 0 },
       { kind: "stop", durationMs: 200, power: 0, turn: 0 },
     ]);
     const routine = compileAutonomous(generated);
     expect(routine.ok, routine.diagnostics.map((d) => d.message).join("; ")).toBe(true);
     routine.runBegin();
-    expect(routine.runLoop({ now_ms: 200, since_ms: 200, vbat_mv: 3700, batt: BattState.BS_OK }).left).toBe(300);
+    expect(routine.runLoop({ now_ms: 200, since_ms: 200, vbat_mv: 3700, batt: BattState.BS_OK }).left).toBe(77);
     expect(routine.runLoop({ now_ms: 1200, since_ms: 1200, vbat_mv: 3700, batt: BattState.BS_OK }).park_arm).toBe(false);
   });
 
+  it("clamps autonomous motors to −255…255 and the arm to 0…180", () => {
+    expect(applyBatterySafety({ left: 400, right: -400, arm: 200, park_arm: false }, BattState.BS_OK)).toEqual({
+      left: 255,
+      right: -255,
+      arm: 180,
+      park_arm: false,
+    });
+    expect(applyBatterySafety({ left: 0, right: 0, arm: -12, park_arm: false }, BattState.BS_OK).arm).toBe(0);
+  });
+
   it("applies firmware tank deadband to autonomous drive commands", () => {
-    expect(mixTank(20, -20)).toEqual({ left: 0, right: 0 });
-    expect(mixTank(300, 300)).toEqual({ left: 300, right: 300 });
-    expect(mixTank(1800, -1800)).toEqual({ left: 1000, right: -1000 });
+    expect(mixTank(5, -5)).toEqual({ left: 0, right: 0 });
+    expect(mixTank(77, 77)).toEqual({ left: 77, right: 77 });
+    expect(mixTank(400, -400)).toEqual({ left: 255, right: -255 });
   });
 });

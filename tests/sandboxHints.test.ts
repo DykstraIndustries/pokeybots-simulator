@@ -14,10 +14,10 @@ describe("sandbox hints", () => {
 
   it("writes independent left and right speeds from a visual step", () => {
     const step = makeVisualStep("arc", 800);
-    step.left = 500;
-    step.right = 200;
+    step.left = 128;
+    step.right = 51;
     const generated = generateAutonomousCpp([step]);
-    expect(generated).toContain("c.left = 500;");
-    expect(generated).toContain("c.right = 200;");
+    expect(generated).toContain("c.left = 128;");
+    expect(generated).toContain("c.right = 51;");
   });
 });
