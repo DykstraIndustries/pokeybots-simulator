@@ -100,7 +100,7 @@ export const TELEMETRY_HINTS: Record<string, HintContent> = {
   },
   arm: {
     title: "arm",
-    body: "The servo S1 angle in degrees, from 0 to 180. 0 is parked and 180 swings the rigid arm fully out to poke.",
+    body: "The servo S1 angle in degrees, from 0 to 180. 0 is parked (1000 µs) and 180 swings the rigid arm fully out to poke (1500 µs).",
     example: "c.arm = 180;",
   },
   park_arm: {

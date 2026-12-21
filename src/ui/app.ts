@@ -39,6 +39,22 @@ import { SAFE_PLACEHOLDER_CPP } from "../auto/templates";
 import { AutonomousSandbox } from "./sandbox";
 import { QualificationMode } from "./qualification";
 import { MixingLesson } from "./mixingLesson";
+import { battStateName } from "../auto/firmware";
+import { MATCH_BATTERY_START_MV, batteryDrainState, drainMatchBattery } from "../teach/batteryDrain";
+import {
+  appendMatchEvents,
+  formatMatchEventCsv,
+  loadMatchEvents,
+  phaseEvent,
+  saveMatchEvents,
+  scoreEventToLog,
+  type MatchLogEvent,
+} from "../teach/matchEvents";
+import { formatMassKg, isNonCompetitionMass, massBadge } from "../teach/mass";
+import { ObserverTracker } from "../teach/observer";
+import { formatRunLogCsv, loadRunLog, recordRun, type RunRecord } from "../teach/runLog";
+import { unitBadge } from "../teach/uiBits";
+import { copyText, downloadText } from "../teach/csv";
 
 type Screen =
   | "home"
@@ -87,6 +103,16 @@ export class App {
   private mixing: MixingLesson | null = null;
   private matchVbat = 3700;
   private overlayKey = "";
+  private matchEvents: MatchLogEvent[] = [];
+  private runLog: RunRecord[] = [];
+  private observers = [new ObserverTracker(), new ObserverTracker(), new ObserverTracker(), new ObserverTracker()];
+  private loggedMatchKey = "";
+  private matchClock = 0;
+  private pops = 0;
+  private friendlyFire = 0;
+  private baseBalloon = false;
+  private eventDrawerOpen = false;
+  private openMassLab = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -96,6 +122,8 @@ export class App {
     this.settings = saved.settings;
     this.autoSource = saved.autoSource;
     this.audio.setMuted(this.settings.muted);
+    this.runLog = loadRunLog();
+    this.matchEvents = loadMatchEvents();
     this.assignDefaultControllers();
     this.render();
     window.addEventListener("resize", this.onResize);
@@ -147,6 +175,11 @@ export class App {
         this.screen = "sandbox";
         this.render();
       },
+      onMassLab: () => {
+        this.openMassLab = true;
+        this.screen = "sandbox";
+        this.render();
+      },
       onBack: () => this.toMenu(),
     });
   }
@@ -180,7 +213,9 @@ export class App {
         this.persist();
       },
       onBack: () => this.toMenu(),
+      openMassLab: this.openMassLab,
     });
+    this.openMassLab = false;
   }
 
   private renderMenu(): void {
@@ -207,14 +242,15 @@ export class App {
       <p class="hint">Human players</p>
       <div class="player-pick" id="players"></div>
       <div class="menu-actions">
-        <button class="primary" data-go="play">PLAY</button>
+        <button class="primary" data-go="play">PLAY ${unitBadge("Unit 6")}</button>
         <button data-go="teams">SELECT PLAYERS & TEAMS</button>
-        <button data-go="robots">CONFIGURE ROBOTS</button>
-        <button data-go="guardians">BALLOON GUARDIANS</button>
+        <button data-go="robots">CONFIGURE ROBOTS ${unitBadge("Unit 4")}</button>
+        <button data-go="guardians">BALLOON GUARDIANS ${unitBadge("Unit 4")}</button>
         <button data-go="ai">AI DIFFICULTY</button>
-        <button data-go="sandbox">AUTONOMOUS SANDBOX</button>
-        <button data-go="qualification">3-FT QUALIFICATION</button>
-        <button data-go="mixing">ARCADE MIXING LESSON</button>
+        <button data-go="sandbox">AUTONOMOUS SANDBOX ${unitBadge("Unit 5")}</button>
+        <button data-go="qualification">3-FT QUALIFICATION ${unitBadge("Unit 5")}</button>
+        <button data-go="mixing">ARCADE MIXING LESSON ${unitBadge("Unit 2")}</button>
+        <button data-go="lessons">RELATED MATH LESSONS</button>
         <button data-go="settings">SETTINGS</button>
       </div>
       <div class="hint" id="hints"></div>
@@ -253,6 +289,7 @@ export class App {
       btn.addEventListener("click", () => {
         const go = btn.dataset.go as Screen;
         if (go === "play") void this.beginPlacement("start");
+        else if ((go as string) === "lessons") window.location.href = "./lessons/index.html";
         else {
           this.screen = go;
           this.render();
@@ -333,7 +370,8 @@ export class App {
   private drawRobots(card: Element): void {
     const robot = this.robots[this.activeRobot];
     card.innerHTML = `
-      <div class="brand"><h1>Configure Robots</h1></div>
+      <div class="brand"><h1>Configure Robots ${unitBadge("Unit 4")}</h1></div>
+      <p class="hint" id="mass-badge"></p>
       <div class="tabs" id="tabs"></div>
       <div class="form-grid" id="form"></div>
       <div class="swatches" id="swatches"></div>
@@ -380,6 +418,7 @@ export class App {
         out.textContent = String(v);
         onChange(v);
         this.persist();
+        this.updateMassBadge(card, robot.massKg);
         this.drawPreview(card.querySelector("#preview") as HTMLCanvasElement, robot);
       });
       form.append(lab, input, out);
@@ -390,7 +429,11 @@ export class App {
     addSlider("Arm length (in)", 2.5, 11, 0.1, robot.armLengthIn, (v) => (robot.armLengthIn = v));
     addSlider("Balloons", 1, 6, 1, robot.balloons, (v) => (robot.balloons = v));
     addSlider("Ground clearance (mm)", 6, 32, 1, robot.clearanceMm, (v) => (robot.clearanceMm = v));
-    addSlider("Mass (kg)", 0.18, 0.48, 0.01, robot.massKg, (v) => (robot.massKg = v));
+    addSlider("Mass (kg)", 0.18, 0.48, 0.01, robot.massKg, (v) => {
+      robot.massKg = v;
+      this.updateMassBadge(card, robot.massKg);
+    });
+    this.updateMassBadge(card, robot.massKg);
     addSlider("Wheel traction", 0.4, 1.25, 0.01, robot.traction, (v) => (robot.traction = v));
     addSlider("Drive torque", 0.5, 1.5, 0.01, robot.torque, (v) => (robot.torque = v));
 
@@ -439,6 +482,13 @@ export class App {
       this.persist();
       this.render();
     });
+  }
+
+  private updateMassBadge(card: Element, massKg: number): void {
+    const badge = card.querySelector("#mass-badge");
+    if (!badge) return;
+    badge.textContent = `${formatMassKg(massKg)} · ${massBadge(massKg)}`;
+    badge.classList.toggle("mass-badge-warn", isNonCompetitionMass(massKg));
   }
 
   private drawPreview(canvas: HTMLCanvasElement, robot: RobotConfig): void {
@@ -496,7 +546,7 @@ export class App {
     const maxMass = official ? 0.5 : 1;
     card.innerHTML = `
       <div class="brand">
-        <h1>Balloon Guardians</h1>
+        <h1>Balloon Guardians ${unitBadge("Unit 4")}</h1>
         <p>Each team customizes shape, size, mass, and grip. Official limit is 6 in and 0.5 lb.</p>
       </div>
       <div class="tabs">
@@ -903,6 +953,8 @@ export class App {
       addCheck("Detached balloons", s.detachedBalloons, (v) => (s.detachedBalloons = v));
     }
     addCheck("Motor telemetry", s.telemetry, (v) => (s.telemetry = v));
+    addCheck("Teacher Measurements (Observer Only)", s.teacherMeasurements, (v) => (s.teacherMeasurements = v));
+    addCheck("Match battery drain (simulated energy model, off by default)", s.batteryDrain, (v) => (s.batteryDrain = v));
     addCheck("Mute sounds", s.muted, (v) => (s.muted = v));
     card.querySelector("[data-back]")!.addEventListener("click", () => {
       this.screen = "home";
@@ -1004,11 +1056,23 @@ export class App {
           </div>
           <div>
             <span class="chip" id="rounds">Round 1</span>
+            <button data-events>Event Log</button>
             <button data-mute>${this.settings.muted ? "Unmute" : "Mute"}</button>
           </div>
         </div>
         <div class="arena-wrap"><canvas id="arena"></canvas></div>
         <div class="robots-hud" id="robots-hud"></div>
+        <div class="match-side hidden" id="event-drawer">
+          <strong>Match Event Log ${unitBadge("Unit 6")}</strong>
+          <p class="observer-note">Teacher / Observer Log — scoring events for class data pooling</p>
+          <div class="sandbox-toolbar">
+            <button type="button" data-copy-events>Copy CSV</button>
+            <button type="button" data-download-events>Download CSV</button>
+            <button type="button" data-copy-runs>Copy Run CSV</button>
+          </div>
+          <pre class="log-preview" id="event-log"></pre>
+        </div>
+        <div class="battery-chip hidden" id="match-battery"></div>
         <div class="overlay-msg hidden" id="overlay"></div>
       </div>
     `;
@@ -1017,6 +1081,16 @@ export class App {
     this.touch = new TouchControls(this.root.querySelector(".play")!);
     this.touch.setVisible(prefersTouch());
     this.root.querySelector("[data-menu]")!.addEventListener("click", () => this.toMenu());
+    this.root.querySelector("[data-events]")!.addEventListener("click", () => {
+      this.eventDrawerOpen = !this.eventDrawerOpen;
+      this.root.querySelector("#event-drawer")?.classList.toggle("hidden", !this.eventDrawerOpen);
+      this.renderEventLog();
+    });
+    this.root.querySelector("[data-copy-events]")?.addEventListener("click", () => void copyText(formatMatchEventCsv(this.matchEvents)));
+    this.root.querySelector("[data-download-events]")?.addEventListener("click", () =>
+      downloadText("pokeybots-match-events.csv", formatMatchEventCsv(this.matchEvents)),
+    );
+    this.root.querySelector("[data-copy-runs]")?.addEventListener("click", () => void copyText(formatRunLogCsv(this.runLog)));
     this.root.querySelector("[data-mute]")!.addEventListener("click", () => {
       this.settings.muted = !this.settings.muted;
       this.audio.setMuted(this.settings.muted);
@@ -1031,6 +1105,14 @@ export class App {
     this.lastCountdown = "";
     this.lastPhase = "";
     this.overlayKey = "";
+    this.matchClock = 0;
+    this.pops = 0;
+    this.friendlyFire = 0;
+    this.baseBalloon = false;
+    this.loggedMatchKey = "";
+    this.observers.forEach((o) => o.reset());
+    if (this.settings.batteryDrain) this.matchVbat = MATCH_BATTERY_START_MV;
+    else this.matchVbat = 3700;
     this.loop(performance.now());
   }
 
@@ -1041,12 +1123,33 @@ export class App {
     this.lastTs = ts;
     this.acc += frame;
     while (this.acc >= SIM_DT) {
-      this.tickAutoSessions(SIM_DT, this.sim.snapshot().phase);
+      const before = this.sim.snapshot();
+      this.tickAutoSessions(SIM_DT, before.phase);
       this.sim.step(SIM_DT, this.gatherInputs());
+      const stepped = this.sim.snapshot();
+      if (stepped.phase === "live") {
+        this.matchClock += SIM_DT;
+        stepped.robots.forEach((robot, i) => this.observers[i]?.update(robot, SIM_DT));
+        if (this.settings.batteryDrain) {
+          const avg = stepped.robots.reduce((sum, r) => sum + (Math.abs(r.motors.left) + Math.abs(r.motors.right)) / 2, 0) / Math.max(1, stepped.robots.length);
+          this.matchVbat = drainMatchBattery(this.matchVbat, SIM_DT, avg);
+        }
+      }
+      this.captureMatchEvents(before.phase, stepped);
       this.acc -= SIM_DT;
     }
     const snap = this.sim.snapshot();
-    this.renderer.draw(snap, this.settings.telemetry);
+    const teacher = this.settings.teacherMeasurements
+      ? {
+          robots: snap.robots.map((robot, i) => ({
+            x: robot.x,
+            y: robot.y,
+            angle: robot.angle,
+            ...this.observers[i].sample(robot),
+          })),
+        }
+      : undefined;
+    this.renderer.draw(snap, this.settings.telemetry, undefined, undefined, teacher);
     this.updateHud(snap);
     this.handleAudio(snap);
     this.raf = requestAnimationFrame(this.loop);
@@ -1092,6 +1195,17 @@ export class App {
           ? `Bo3  ${snap.roundWins[0]}–${snap.roundWins[1]}  ·  R${snap.roundIndex + 1}`
           : "Single round";
     }
+    const battery = this.root.querySelector("#match-battery");
+    if (battery) {
+      if (this.settings.batteryDrain) {
+        const state = batteryDrainState(this.matchVbat);
+        battery.classList.remove("hidden");
+        battery.textContent = `Simulated energy model · ${state.vbatMv} mV · ${battStateName(state.batt)}`;
+      } else {
+        battery.classList.add("hidden");
+      }
+    }
+    if (this.eventDrawerOpen) this.renderEventLog();
     if (hud) {
       hud.innerHTML = snap.robots
         .map((r) => {
@@ -1144,6 +1258,49 @@ export class App {
       overlay.innerHTML = "";
       this.touch?.setVisible(prefersTouch());
     }
+  }
+
+  private captureMatchEvents(prevPhase: string, snap: ReturnType<Simulation["snapshot"]>): void {
+    const incoming: MatchLogEvent[] = [];
+    if (prevPhase !== snap.phase) {
+      const phase = phaseEvent(snap.phase, this.matchClock, snap.roundIndex + 1, snap.message);
+      if (phase) incoming.push(phase);
+    }
+    for (const event of snap.lastEvents) {
+      const logged = scoreEventToLog(event, this.matchClock, snap.roundIndex + 1);
+      if (!logged) continue;
+      incoming.push(logged);
+      if (logged.kind === "pop") this.pops += 1;
+      if (logged.kind === "friendly") this.friendlyFire += 1;
+      if (logged.kind === "base") this.baseBalloon = true;
+    }
+    if (incoming.length) {
+      this.matchEvents = appendMatchEvents(this.matchEvents, incoming);
+      saveMatchEvents(this.matchEvents);
+    }
+    if ((snap.phase === "roundOver" || snap.phase === "matchOver") && this.loggedMatchKey !== `${snap.phase}|${snap.roundIndex}|${snap.roundScore.join("-")}`) {
+      this.loggedMatchKey = `${snap.phase}|${snap.roundIndex}|${snap.roundScore.join("-")}`;
+      const winner = snap.draw ? "Draw" : snap.winnerTeam === 0 || snap.roundWinner === 0 ? "Green" : snap.winnerTeam === 1 || snap.roundWinner === 1 ? "Orange" : "None";
+      this.runLog = recordRun({
+        kind: "match",
+        at: new Date().toISOString(),
+        scoreGreen: snap.roundScore[0],
+        scoreOrange: snap.roundScore[1],
+        pops: this.pops,
+        friendlyFire: this.friendlyFire,
+        baseBalloon: this.baseBalloon,
+        winner,
+        round: snap.roundIndex + 1,
+      });
+    }
+  }
+
+  private renderEventLog(): void {
+    const pre = this.root.querySelector("#event-log");
+    if (!pre) return;
+    pre.textContent = this.matchEvents.length
+      ? this.matchEvents.slice(-12).map((e) => `${e.atS.toFixed(2)}s  R${e.round}  ${e.kind}  ${e.team}  ${e.label}`).join("\n")
+      : "No match events yet.";
   }
 
   private handleAudio(snap: ReturnType<Simulation["snapshot"]>): void {

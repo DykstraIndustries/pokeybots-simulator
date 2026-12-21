@@ -1088,7 +1088,6 @@ class Interpreter {
     if (callee.kind !== "ident") throw new RuntimeError(expr.line, "Only named functions can be called");
     const name = callee.name as string;
     const args = (expr.args as Expr[]).map((arg) => this.eval(arg, locals));
-    const nums = args.map((arg) => asNumber(arg, expr.line));
 
     if (name === "delay" || name === "delayMicroseconds") {
       throw new RuntimeError(
@@ -1096,19 +1095,24 @@ class Interpreter {
         "delay() is not allowed. auto_loop runs every 10 ms; use s.since_ms for timing.",
       );
     }
-    if (name === "constrain") return Math.min(Math.max(nums[0], nums[1]), nums[2]);
-    if (name === "min") return Math.min(nums[0], nums[1]);
-    if (name === "max") return Math.max(nums[0], nums[1]);
-    if (name === "abs") return Math.abs(nums[0] | 0);
-    if (name === "fabs") return Math.abs(nums[0]);
-    if (name === "map") {
-      const [x, inMin, inMax, outMin, outMax] = nums;
-      if (inMax === inMin) return outMin;
-      return Math.trunc(((x - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin);
+
+    const builtin = new Set(["constrain", "min", "max", "abs", "fabs", "map", "sin", "cos", "millis"]);
+    if (builtin.has(name)) {
+      const nums = args.map((arg) => asNumber(arg, expr.line));
+      if (name === "constrain") return Math.min(Math.max(nums[0], nums[1]), nums[2]);
+      if (name === "min") return Math.min(nums[0], nums[1]);
+      if (name === "max") return Math.max(nums[0], nums[1]);
+      if (name === "abs") return Math.abs(nums[0] | 0);
+      if (name === "fabs") return Math.abs(nums[0]);
+      if (name === "map") {
+        const [x, inMin, inMax, outMin, outMax] = nums;
+        if (inMax === inMin) return outMin;
+        return Math.trunc(((x - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin);
+      }
+      if (name === "sin") return Math.sin(nums[0]);
+      if (name === "cos") return Math.cos(nums[0]);
+      return 0;
     }
-    if (name === "sin") return Math.sin(nums[0]);
-    if (name === "cos") return Math.cos(nums[0]);
-    if (name === "millis") return 0;
 
     const result = this.call(name, args);
     return result ?? 0;

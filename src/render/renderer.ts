@@ -21,6 +21,7 @@ import type {
   SimSnapshot,
 } from "../sim/types";
 import { ROBOT_LENGTH, ROBOT_WIDTH } from "../sim/constants";
+import { servoPulseUs } from "../teach/servo";
 
 export interface ViewTransform {
   scale: number;
@@ -32,6 +33,10 @@ export interface QualificationOverlay {
   startLineX: number;
   targetX: number;
   rulerY: number;
+}
+
+export interface TeacherMeasurementOverlay {
+  robots: { x: number; y: number; angle: number; distanceIn: number; headingDeg: number; xIn: number; yIn: number }[];
 }
 
 export class ArenaRenderer {
@@ -73,6 +78,7 @@ export class ArenaRenderer {
     telemetry: boolean,
     trails?: { x: number; y: number }[][],
     overlay?: QualificationOverlay,
+    teacher?: TeacherMeasurementOverlay,
   ): void {
     const ctx = this.ctx;
     const { width, height } = this.canvas.getBoundingClientRect();
@@ -82,6 +88,7 @@ export class ArenaRenderer {
 
     this.drawField();
     if (overlay) this.drawQualificationOverlay(overlay);
+    if (teacher) this.drawTeacherMeasurements(teacher);
     if (trails) this.drawTrails(trails);
     for (const cube of snap.cubes) this.drawCube(cube.x, cube.y, cube.angle, cube.size);
     for (const g of snap.guardians) this.drawGuardian(g);
@@ -133,6 +140,59 @@ export class ArenaRenderer {
     ctx.font = "0.055px sans-serif";
     ctx.fillText("3 ft  ·  36 in", (overlay.startLineX + overlay.targetX) / 2, y - 0.07);
     ctx.fillText("TARGET", overlay.targetX, overlay.rulerY + 0.12);
+    ctx.restore();
+  }
+
+  private drawTeacherMeasurements(overlay: TeacherMeasurementOverlay): void {
+    const ctx = this.ctx;
+    const { scale, ox, oy } = this.view;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+
+    ctx.strokeStyle = "rgba(255, 243, 191, 0.55)";
+    ctx.lineWidth = 0.008;
+    ctx.fillStyle = "#fff3bf";
+    ctx.font = "0.042px sans-serif";
+    ctx.textAlign = "center";
+    for (let inch = 0; inch <= 96; inch += 6) {
+      const x = PLAY_LEFT + inch * 0.0254;
+      if (x > PLAY_RIGHT) break;
+      const tick = inch % 12 === 0 ? 0.045 : 0.025;
+      ctx.beginPath();
+      ctx.moveTo(x, PLAY_BOTTOM - 0.02);
+      ctx.lineTo(x, PLAY_BOTTOM - 0.02 - tick);
+      ctx.stroke();
+      if (inch % 12 === 0) ctx.fillText(String(inch), x, PLAY_BOTTOM - 0.08);
+    }
+    ctx.textAlign = "left";
+    ctx.fillText("Teacher tape measure (inches) — observer only", PLAY_LEFT + 0.04, PLAY_TOP + 0.08);
+
+    overlay.robots.forEach((robot, i) => {
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 0.01;
+      ctx.beginPath();
+      ctx.moveTo(PLAY_LEFT, robot.y);
+      ctx.lineTo(robot.x, robot.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(robot.x, PLAY_TOP);
+      ctx.lineTo(robot.x, robot.y);
+      ctx.stroke();
+      const hx = robot.x + Math.cos(robot.angle) * 0.16;
+      const hy = robot.y + Math.sin(robot.angle) * 0.16;
+      ctx.beginPath();
+      ctx.moveTo(robot.x, robot.y);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.fillStyle = "#fff8e8";
+      ctx.font = "0.04px sans-serif";
+      ctx.fillText(
+        `R${i + 1}  ${robot.distanceIn.toFixed(1)} in   (${robot.xIn.toFixed(1)}, ${robot.yIn.toFixed(1)})   ${robot.headingDeg.toFixed(0)}°`,
+        robot.x + 0.05,
+        robot.y - 0.08,
+      );
+    });
     ctx.restore();
   }
 
@@ -520,10 +580,11 @@ export class ArenaRenderer {
       const x = ox + 8;
       const y = oy + 16 + i * 16;
       ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.fillRect(x - 4, y - 12, 188, 16);
+      ctx.fillRect(x - 4, y - 12, 248, 16);
       ctx.fillStyle = "#f8f9fa";
+      const us = servoPulseUs(robot.motors.arm);
       ctx.fillText(
-        `R${i + 1} L ${robot.motors.left} R ${robot.motors.right} A ${robot.motors.arm}°`,
+        `R${i + 1} L ${robot.motors.left} R ${robot.motors.right} A ${robot.motors.arm}° ${us} µs`,
         x,
         y,
       );

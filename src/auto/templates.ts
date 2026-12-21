@@ -135,6 +135,62 @@ void auto_end() {
 }
 `;
 
+export const HELPER_FUNCTIONS_CPP = `// Parameterized helpers — Unit 5
+// Reuse drive() and poke() instead of copy-pasting the same timed steps.
+// Helpers only read AutoState time and battery. The real robot has no
+// position, distance, speed, or heading sensors.
+// Attribution: hooks match Clyde's autonomous.cpp (auto_begin / auto_loop / auto_end).
+#include <Arduino.h>
+#include "config.h"
+#include "autonomous.h"
+
+// 77 = 30% of 255. 102 = AUX 40% of 255.
+const int16_t CRUISE_PWM = 77;
+const int16_t POKE_PWM = 0;
+
+AutoCommand parkedStop() {
+  AutoCommand c = {0, 0, 0, true};
+  return c;
+}
+
+// Drive straight at 'speed' from startMs until startMs + durationMs.
+AutoCommand drive(int16_t speed, uint32_t startMs, uint32_t durationMs, const AutoState &s) {
+  AutoCommand c = parkedStop();
+  if (s.batt == BS_CUT || s.batt == BS_SLEEP) return c;
+  if (s.since_ms >= startMs && s.since_ms < startMs + durationMs) {
+    c.left = speed;
+    c.right = speed;
+    c.park_arm = true;
+  }
+  return c;
+}
+
+AutoCommand poke(uint32_t startMs, uint32_t durationMs, const AutoState &s) {
+  AutoCommand c = parkedStop();
+  if (s.batt == BS_CUT || s.batt == BS_SLEEP) return c;
+  if (s.since_ms >= startMs && s.since_ms < startMs + durationMs) {
+    c.left = POKE_PWM;
+    c.right = POKE_PWM;
+    c.arm = 180;          // 180 deg = 1500 us full poke
+    c.park_arm = false;
+  }
+  return c;
+}
+
+void auto_begin() {
+}
+
+AutoCommand auto_loop(const AutoState &s) {
+  if (s.batt == BS_CUT || s.batt == BS_SLEEP) return parkedStop();
+  if (s.since_ms < 1200) return drive(CRUISE_PWM, 0, 1200, s);
+  if (s.since_ms < 1800) return poke(1200, 600, s);
+  return parkedStop();
+}
+
+void auto_end() {
+}
+`;
+
 export const FLANKING_ARC_CPP = `// Flanking Arc & Sweep
 // Curved approach, sweep the arm, then stop. Timing uses s.since_ms because
 // the real robot has no position or distance sensors.
@@ -183,4 +239,5 @@ export const AUTO_TEMPLATES: AutoTemplate[] = [
   { id: "charge", label: "3-ft Charge & Poke", source: CHARGE_AND_POKE_CPP },
   { id: "qual", label: "3-ft Qualification Run", source: QUALIFICATION_CPP },
   { id: "flank", label: "Flanking Arc & Sweep", source: FLANKING_ARC_CPP },
+  { id: "helpers", label: "Helper Functions (drive / poke)", source: HELPER_FUNCTIONS_CPP },
 ];

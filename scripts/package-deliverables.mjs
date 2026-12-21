@@ -28,6 +28,12 @@ run("zip", ["-r", "-q", zipPath, "."], dist);
 const standalonePath = resolve(outDir, "pokeybots-simulator-standalone.html");
 run("node", ["./scripts/build-standalone.mjs", standalonePath]);
 
+const lessonsSrc = resolve(root, "lessons");
+const lessonsOut = resolve(outDir, "lessons");
+if (existsSync(lessonsSrc)) {
+  cpSync(lessonsSrc, lessonsOut, { recursive: true });
+}
+
 const readmeSrc = resolve(root, "EMBED_README.md");
 if (existsSync(readmeSrc)) {
   cpSync(readmeSrc, resolve(outDir, "EMBED_README.md"));

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L2 PWM Percent & Ratio Tables</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+      body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
+      a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
+      p, label { color: #d8ccb4; }
+      .wrap { max-width: 980px; margin: 0 auto; }
+      .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; margin: 12px 0; }
+      table { width: 100%; border-collapse: collapse; background: #14110d; color: #ffe8a3; }
+      td, th { border-bottom: 1px solid #3a3228; padding: 6px; text-align: left; }
+      input { width: 90px; }
+      button { border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
+      .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>L2 · PWM Percent &amp; Ratio Tables <span class="badge">6.RP.A.1–3</span></h1>
+      <p>Pokeybots PWM is a ratio of 255. 77/255 ≈ 30%. AUX 102/255 = 40%. Radio packets are 24 bytes at 50 Hz = 1,200 B/s. Competition mass is 300 g, which is less than ¾ lb (340 g).</p>
+      <div class="card">
+        <h2>Explorer</h2>
+        <label>PWM <input id="pwm" type="range" min="0" max="255" value="77" /></label>
+        <p id="explore"></p>
+      </div>
+      <div class="card">
+        <h2>Practice rows</h2>
+        <table>
+          <thead><tr><th>Question</th><th>Your answer</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <button id="check">Check answers</button>
+        <p id="score"></p>
+      </div>
+    </div>
+    <script>
+      const pwm = document.getElementById("pwm");
+      function refresh() {
+        const v = Number(pwm.value);
+        document.getElementById("explore").textContent =
+          `${v}/255 = ${(v/255).toFixed(3)} = ${(100*v/255).toFixed(1)}% of full PWM`;
+      }
+      pwm.addEventListener("input", refresh); refresh();
+      const items = [
+        { q: "77/255 as a percent (nearest whole number)", a: 30 },
+        { q: "AUX 102/255 as a percent", a: 40 },
+        { q: "24 bytes × 50 Hz = ? bytes per second", a: 1200 },
+        { q: "¾ lb in grams (1 lb = 454 g, nearest gram)", a: 340 },
+        { q: "Is 300 g less than ¾ lb? 1 = yes, 0 = no", a: 1 },
+      ];
+      document.getElementById("rows").innerHTML = items.map((item, i) =>
+        `<tr><td>${item.q}</td><td><input data-i="${i}" type="number" /></td><td data-r="${i}"></td></tr>`
+      ).join("");
+      document.getElementById("check").onclick = () => {
+        let n = 0;
+        items.forEach((item, i) => {
+          const val = Number(document.querySelector(`[data-i="${i}"]`).value);
+          const ok = val === item.a;
+          if (ok) n++;
+          document.querySelector(`[data-r="${i}"]`).innerHTML = ok ? '<span class="ok">correct</span>' : `<span class="bad">try ${item.a}</span>`;
+        });
+        document.getElementById("score").textContent = `${n} / ${items.length} correct`;
+      };
+    </script>
+  </body>
+</html>

@@ -13,6 +13,10 @@ import {
 } from "../sim/qualification";
 import { createSimulation, type Simulation } from "../sim/simulation";
 import type { MatchSettings, RobotConfig, RobotInput } from "../sim/types";
+import { formatMassKg, isNonCompetitionMass, massBadge } from "../teach/mass";
+import { formatObserverSample, ObserverTracker } from "../teach/observer";
+import { formatRunLogCsv, loadRunLog, recordRun, type RunRecord } from "../teach/runLog";
+import { bindCsvButtons, unitBadge } from "../teach/uiBits";
 
 export interface QualificationHost {
   robots: RobotConfig[];
@@ -22,6 +26,7 @@ export interface QualificationHost {
   gamepads: GamepadInput;
   onSource: (source: string) => void;
   onEditAuto: () => void;
+  onMassLab: () => void;
   onBack: () => void;
 }
 
@@ -40,6 +45,11 @@ export class QualificationMode {
   private raf = 0;
   private lastTs = 0;
   private acc = 0;
+  private observerOn = true;
+  private observer = new ObserverTracker();
+  private runLog: RunRecord[] = [];
+  private loggedPass = false;
+  private massKg = 0.3;
 
   constructor(root: HTMLElement, host: QualificationHost) {
     this.root = root;
@@ -48,6 +58,8 @@ export class QualificationMode {
     const robots = cloneRobots(host.robots).slice(0, 1);
     robots[0].team = 0;
     robots[0].controller = 0;
+    this.massKg = robots[0].massKg;
+    this.runLog = loadRunLog();
     this.course = qualificationCourse(robots[0].scale);
     this.tracker = new QualificationTracker(this.course);
     this.sim = createSimulation({
@@ -86,7 +98,7 @@ export class QualificationMode {
         <div class="sandbox-arena">
           <div class="hud">
             <button data-back>Menu</button>
-            <div class="scoreline"><span>3-ft Qualification</span></div>
+            <div class="scoreline"><span>3-ft Qualification</span>${unitBadge("Unit 5")}</div>
             <div class="chip" id="qual-time">0.00 s</div>
           </div>
           <div class="arena-wrap"><canvas id="arena"></canvas></div>
@@ -104,10 +116,21 @@ export class QualificationMode {
             <button data-retry>Retry</button>
             <button data-edit>Edit autonomous.cpp</button>
             <button data-load-qual>Load qualification routine</button>
+            <button data-masslab>Mass &amp; Traction Lab</button>
           </div>
           <p class="builder-hint" id="qual-help"></p>
+          <p class="builder-hint" id="qual-mass"></p>
+          <label class="checkline"><input id="observer" type="checkbox" checked /> Teacher Measurements (Observer Only)</label>
+          <pre class="observer-readout" id="observer-readout">Teacher Measurements — observer only, not readable by robot code</pre>
           <ol class="qual-steps" id="qual-steps"></ol>
           <div class="telemetry" id="qual-telem"></div>
+          <div class="run-log">
+            <strong>Teacher / Observer Log</strong>
+            <div class="sandbox-toolbar">
+              <button type="button" data-copy-csv>Copy CSV</button>
+              <button type="button" data-download-csv>Download CSV</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -124,6 +147,13 @@ export class QualificationMode {
     this.root.querySelector("[data-start]")!.addEventListener("click", () => this.startRun());
     this.root.querySelector("[data-retry]")!.addEventListener("click", () => this.retry());
     this.root.querySelector("[data-edit]")!.addEventListener("click", () => this.host.onEditAuto());
+    this.root.querySelector("[data-masslab]")!.addEventListener("click", () => this.host.onMassLab());
+    this.root.querySelector("#observer")!.addEventListener("change", (e) => {
+      this.observerOn = (e.target as HTMLInputElement).checked;
+    });
+    bindCsvButtons(this.root, "[data-copy-csv]", "[data-download-csv]", "pokeybots-teacher-observer-log.csv", () =>
+      formatRunLogCsv(this.runLog),
+    );
     this.root.querySelector("[data-load-qual]")!.addEventListener("click", () => {
       this.source = QUALIFICATION_CPP;
       this.host.onSource(this.source);
@@ -166,6 +196,8 @@ export class QualificationMode {
     this.tracker.reset();
     this.sim.startQualification(this.course);
     this.trail = [];
+    this.observer.reset();
+    this.loggedPass = false;
     const banner = this.root.querySelector("#qual-banner");
     banner?.classList.add("hidden");
   }
@@ -195,6 +227,7 @@ export class QualificationMode {
       this.sim.step(SIM_DT, [input]);
       const snap = this.sim.snapshot();
       const robot = snap.robots[0];
+      if (robot) this.observer.update(robot, SIM_DT);
       const balloon = snap.balloons.find((b) => b.id === "qual-target");
       if (robot) {
         this.tracker.update(
@@ -217,11 +250,21 @@ export class QualificationMode {
         this.trail.push({ x: robot.x, y: robot.y });
       }
     }
+    const teacher = this.observerOn && robot
+      ? {
+          robots: [{
+            x: robot.x,
+            y: robot.y,
+            angle: robot.angle,
+            ...this.observer.sample(robot),
+          }],
+        }
+      : undefined;
     this.renderer.draw(snap, true, [this.trail], {
       startLineX: this.course.startLineX,
       targetX: this.course.targetX,
       rulerY: FIELD_WIDTH / 2 + 0.28,
-    });
+    }, teacher);
     this.updateHud();
     this.raf = requestAnimationFrame(this.loop);
   };
@@ -247,6 +290,30 @@ export class QualificationMode {
         <div>Heading <strong>${state.headingDeltaDeg.toFixed(0)}°</strong></div>
         <div>Status <strong>${state.passed ? "PASS" : state.started ? "RUNNING" : "READY"}</strong></div>
       `;
+    }
+    const mass = this.root.querySelector("#qual-mass");
+    if (mass) {
+      mass.textContent = `${formatMassKg(this.massKg)} · ${massBadge(this.massKg)}`;
+      mass.classList.toggle("mass-badge-warn", isNonCompetitionMass(this.massKg));
+    }
+    const readout = this.root.querySelector("#observer-readout");
+    const robot = this.sim.snapshot().robots[0];
+    if (readout && robot && this.observerOn) readout.textContent = formatObserverSample(this.observer.sample(robot));
+    if (state.passed && !this.loggedPass) {
+      const snapRobot = this.sim.snapshot().robots[0];
+      this.runLog = recordRun({
+        kind: "qualification",
+        at: new Date().toISOString(),
+        mode: this.mode,
+        timeS: state.elapsed,
+        passed: true,
+        distanceIn: state.distanceIn,
+        headingChangeDeg: state.headingDeltaDeg,
+        leftPwm: snapRobot?.motors.left ?? 0,
+        rightPwm: snapRobot?.motors.right ?? 0,
+        massKg: this.massKg,
+      });
+      this.loggedPass = true;
     }
     const banner = this.root.querySelector("#qual-banner");
     if (banner) banner.classList.toggle("hidden", !state.passed);
