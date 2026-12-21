@@ -111,6 +111,9 @@ export interface MatchSettings {
   muted: boolean;
   numPlayers: number;
   guardians: [GuardianConfig, GuardianConfig];
+  /** Simulated match energy model. Off by default. */
+  batteryDrain: boolean;
+  teacherMeasurements: boolean;
 }
 
 export interface BalloonState {

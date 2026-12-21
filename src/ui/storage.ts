@@ -41,6 +41,8 @@ export function loadSetup(): SavedSetup {
     const settings: MatchSettings = {
       ...DEFAULT_SETTINGS,
       ...parsed.settings,
+      batteryDrain: Boolean(parsed.settings?.batteryDrain),
+      teacherMeasurements: Boolean(parsed.settings?.teacherMeasurements),
       guardians: cloneGuardians(parsed.settings?.guardians ?? DEFAULT_SETTINGS.guardians),
     };
     const autoSource =

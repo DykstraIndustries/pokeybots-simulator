@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L11 Scoring Strategy & Expected Value</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+      body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
+      a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
+      p, label { color: #d8ccb4; }
+      .wrap { max-width: 980px; margin: 0 auto; }
+      .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; margin: 12px 0; }
+      input[type=range] { width: 100%; accent-color: #2f9e44; }
+      pre { background: #14110d; color: #ffe8a3; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+      .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>L11 · Scoring Strategy &amp; Expected Value <span class="badge">7.SP.C.5</span></h1>
+      <p>Capture The Balloon scores 1 point per opponent balloon and 10 points for the Base Balloon. Friendly fire can cost a balloon. Probability sits between 0 and 1. Expected value = probability × points.</p>
+      <div class="card">
+        <label>P(pop an opponent balloon) <span id="pbv">0.40</span></label>
+        <input id="pb" type="range" min="0" max="1" step="0.01" value="0.40" />
+        <label>P(friendly-fire pop) <span id="pfv">0.10</span></label>
+        <input id="pf" type="range" min="0" max="1" step="0.01" value="0.10" />
+        <label>P(Base Balloon rush succeeds) <span id="prv">0.18</span></label>
+        <input id="pr" type="range" min="0" max="1" step="0.01" value="0.18" />
+        <label>P(win one round) <span id="pwv">0.55</span></label>
+        <input id="pw" type="range" min="0" max="1" step="0.01" value="0.55" />
+        <pre id="out"></pre>
+      </div>
+    </div>
+    <script>
+      function pMatch(p) {
+        const q = 1 - p;
+        return p*p + 2*p*p*q; // 2-0 or 2-1
+      }
+      function refresh() {
+        const pb = Number(document.getElementById("pb").value);
+        const pf = Number(document.getElementById("pf").value);
+        const pr = Number(document.getElementById("pr").value);
+        const pw = Number(document.getElementById("pw").value);
+        document.getElementById("pbv").textContent = pb.toFixed(2);
+        document.getElementById("pfv").textContent = pf.toFixed(2);
+        document.getElementById("prv").textContent = pr.toFixed(2);
+        document.getElementById("pwv").textContent = pw.toFixed(2);
+        const hunt = pb * 1 + pf * (-1);
+        const rush = pr * 10;
+        document.getElementById("out").textContent = [
+          `Balloon hunt EV = ${pb.toFixed(2)}×1 + ${pf.toFixed(2)}×(−1) = ${hunt.toFixed(2)} points`,
+          `Base rush EV    = ${pr.toFixed(2)}×10 = ${rush.toFixed(2)} points`,
+          rush > hunt ? "This rush looks better on expected value." : "Hunting 1-pt balloons looks better on expected value.",
+          `Best-of-3 win probability with p=${pw.toFixed(2)}: ${pMatch(pw).toFixed(3)}`,
+          `That is P(win 2-0) + P(win 2-1) = p² + 2 p² (1−p).`,
+        ].join("\n");
+      }
+      ["pb","pf","pr","pw"].forEach((id) => document.getElementById(id).oninput = refresh);
+      refresh();
+    </script>
+  </body>
+</html>

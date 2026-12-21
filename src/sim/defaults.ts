@@ -141,6 +141,8 @@ export const DEFAULT_SETTINGS: MatchSettings = {
   detachedBalloons: false,
   telemetry: false,
   muted: false,
+  batteryDrain: false,
+  teacherMeasurements: false,
   numPlayers: 1,
   guardians: [
     { ...DEFAULT_GUARDIANS[0] },

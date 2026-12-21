@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L3 Stick Calibration Line</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+      body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
+      a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
+      p, label { color: #d8ccb4; }
+      .wrap { max-width: 1100px; margin: 0 auto; }
+      .grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 14px; }
+      .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; }
+      canvas { width: 100%; background: #14110d; border-radius: 10px; }
+      pre { background: #14110d; color: #ffe8a3; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+      input[type=range] { width: 100%; accent-color: #2f9e44; }
+      .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
+      @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>L3 · Stick Calibration Line <span class="badge">8.F.A.1–3 · 8.F.B.4–5</span></h1>
+      <p>The ESP32-C3 stick ADC is a piecewise-linear map: 250 mV → −255, 1650 mV → 0, 2450 mV → 255. The ADC clips near 2.5 V (2500 mV). A deadband makes a flat spot around center, and PWM is clamped to −255…255.</p>
+      <div class="grid">
+        <div class="card">
+          <h2>mV → PWM graph</h2>
+          <canvas id="graph" width="640" height="360"></canvas>
+        </div>
+        <div class="card">
+          <h2>Controls</h2>
+          <label>ADC <span id="mvv">1650</span> mV</label>
+          <input id="mv" type="range" min="0" max="2800" value="1650" />
+          <label>Deadband <span id="dbv">15</span></label>
+          <input id="db" type="range" min="0" max="40" value="15" />
+          <pre id="out"></pre>
+        </div>
+      </div>
+    </div>
+    <script>
+      function adcToPwm(mv, deadband) {
+        const clipped = Math.min(mv, 2500);
+        let pwm;
+        if (clipped <= 1650) pwm = ((clipped - 1650) / (1650 - 250)) * 255;
+        else pwm = ((clipped - 1650) / (2450 - 1650)) * 255;
+        pwm = Math.max(-255, Math.min(255, pwm));
+        if (Math.abs(pwm) < deadband) pwm = 0;
+        return { pwm, clipped, clip: mv > 2500 };
+      }
+      const graph = document.getElementById("graph");
+      const ctx = graph.getContext("2d");
+      function draw() {
+        const mv = Number(document.getElementById("mv").value);
+        const db = Number(document.getElementById("db").value);
+        document.getElementById("mvv").textContent = String(mv);
+        document.getElementById("dbv").textContent = String(db);
+        const w = graph.width, h = graph.height;
+        const xOf = (v) => 40 + (v / 2800) * (w - 60);
+        const yOf = (p) => h/2 - (p / 255) * (h/2 - 24);
+        ctx.clearRect(0,0,w,h); ctx.fillStyle = "#14110d"; ctx.fillRect(0,0,w,h);
+        ctx.strokeStyle = "#3a3228"; ctx.beginPath(); ctx.moveTo(40, h/2); ctx.lineTo(w-16, h/2); ctx.stroke();
+        ctx.strokeStyle = "#ffe066"; ctx.beginPath();
+        for (let v = 0; v <= 2800; v += 8) {
+          const y = yOf(adcToPwm(v, db).pwm);
+          if (v === 0) ctx.moveTo(xOf(v), y); else ctx.lineTo(xOf(v), y);
+        }
+        ctx.stroke();
+        ctx.fillStyle = "#d8ccb4"; ctx.font = "12px sans-serif";
+        [250,1650,2450,2500].forEach((mark) => {
+          ctx.fillText(String(mark), xOf(mark)-10, h-8);
+          ctx.strokeStyle = "rgba(255,255,255,.15)";
+          ctx.beginPath(); ctx.moveTo(xOf(mark), 16); ctx.lineTo(xOf(mark), h-20); ctx.stroke();
+        });
+        const sample = adcToPwm(mv, db);
+        ctx.fillStyle = "#2f9e44";
+        ctx.beginPath(); ctx.arc(xOf(mv), yOf(sample.pwm), 6, 0, Math.PI*2); ctx.fill();
+        document.getElementById("out").textContent = [
+          `ADC ${mv} mV${sample.clip ? "  (clipped to 2500 mV)" : ""}`,
+          `PWM ${Math.round(sample.pwm)}`,
+          `Deadband flat spot: |PWM| < ${db} becomes 0`,
+          `Clamp keeps the result inside −255…255`,
+        ].join("\n");
+      }
+      document.getElementById("mv").oninput = draw;
+      document.getElementById("db").oninput = draw;
+      draw();
+    </script>
+  </body>
+</html>

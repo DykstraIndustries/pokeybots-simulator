@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L4 Servo Pulse Lab</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+      body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
+      a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
+      p, label { color: #d8ccb4; }
+      .wrap { max-width: 1100px; margin: 0 auto; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; }
+      canvas { width: 100%; background: #14110d; border-radius: 10px; }
+      pre { background: #14110d; color: #ffe8a3; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+      input[type=range], input[type=number] { accent-color: #2f9e44; }
+      input[type=range] { width: 100%; }
+      button { border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
+      .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
+      @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>L4 · Servo Pulse Lab <span class="badge">8.F.B.4 · 7.G.B.5</span></h1>
+      <p>S1 is a linear map: µs = 1000 + (500/180)·angle ≈ 2.78·angle + 1000. 0° parks at 1000 µs. 180° is a full poke at 1500 µs.</p>
+      <div class="grid">
+        <div class="card">
+          <h2>Pivoting arm</h2>
+          <canvas id="arm" width="420" height="260"></canvas>
+          <label>Angle <span id="angv">0</span>°</label>
+          <input id="ang" type="range" min="0" max="180" value="0" />
+        </div>
+        <div class="card">
+          <h2>Pulse waveform</h2>
+          <canvas id="wave" width="420" height="160"></canvas>
+          <pre id="eq"></pre>
+          <h2>Check your work</h2>
+          <label>At 90°, pulse µs? <input id="guess" type="number" /></label>
+          <button id="check">Check</button>
+          <p id="result"></p>
+        </div>
+      </div>
+    </div>
+    <script>
+      function pulseUs(angle) { return Math.round(1000 + angle * 500 / 180); }
+      const arm = document.getElementById("arm");
+      const wave = document.getElementById("wave");
+      function draw() {
+        const angle = Number(document.getElementById("ang").value);
+        document.getElementById("angv").textContent = String(angle);
+        const us = pulseUs(angle);
+        const actx = arm.getContext("2d");
+        actx.clearRect(0,0,arm.width,arm.height);
+        actx.fillStyle = "#3f8f3a"; actx.fillRect(0,0,arm.width,arm.height);
+        actx.save(); actx.translate(120, 150);
+        actx.fillStyle = "#f4f1ea"; actx.fillRect(-50,-28,100,56);
+        actx.strokeStyle = "#1d2418"; actx.strokeRect(-50,-28,100,56);
+        actx.fillStyle = "#3b3b3b"; actx.beginPath(); actx.arc(50, 0, 8, 0, Math.PI*2); actx.fill();
+        const rad = (-90 + angle) * Math.PI / 180;
+        actx.strokeStyle = "#222"; actx.lineWidth = 6;
+        actx.beginPath(); actx.moveTo(50,0); actx.lineTo(50 + Math.cos(rad)*90, Math.sin(rad)*90); actx.stroke();
+        actx.restore();
+        const wctx = wave.getContext("2d");
+        wctx.clearRect(0,0,wave.width,wave.height);
+        wctx.fillStyle = "#14110d"; wctx.fillRect(0,0,wave.width,wave.height);
+        const pulseW = 40 + (us - 1000) * 0.28;
+        wctx.strokeStyle = "#ffe066"; wctx.lineWidth = 2; wctx.beginPath();
+        wctx.moveTo(10, 120); wctx.lineTo(40, 120); wctx.lineTo(40, 40); wctx.lineTo(40+pulseW, 40);
+        wctx.lineTo(40+pulseW, 120); wctx.lineTo(400, 120); wctx.stroke();
+        wctx.fillStyle = "#d8ccb4"; wctx.font = "12px sans-serif";
+        wctx.fillText(`${us} µs high pulse, then low until the next 20 ms frame`, 12, 20);
+        document.getElementById("eq").textContent =
+          `y = mx + b\nµs = (500/180)·${angle} + 1000\nµs = ${us}\n0° park → 1000 µs, 180° poke → 1500 µs`;
+      }
+      document.getElementById("ang").oninput = draw;
+      document.getElementById("check").onclick = () => {
+        const guess = Number(document.getElementById("guess").value);
+        const actual = pulseUs(90);
+        document.getElementById("result").innerHTML = guess === actual
+          ? `<span class="ok">Correct: 90° → ${actual} µs</span>`
+          : `<span class="bad">Not yet. 1000 + 90·500/180 = ${actual} µs</span>`;
+      };
+      draw();
+    </script>
+  </body>
+</html>

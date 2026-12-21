@@ -22,6 +22,7 @@ export class AutoSession {
   private nowMs = 0;
   private tickAcc = 0;
   private lastCommand: AutoCommand = { ...SAFE_COMMAND };
+  private lastRawCommand: AutoCommand = { ...SAFE_COMMAND };
   private lastState: AutoState = {
     now_ms: 0,
     since_ms: 0,
@@ -45,6 +46,7 @@ export class AutoSession {
     this.nowMs = nowMs;
     this.tickAcc = 0;
     this.lastCommand = { ...SAFE_COMMAND };
+    this.lastRawCommand = { ...SAFE_COMMAND };
     this.routine.runBegin();
     this.diagnostics = [...this.routine.diagnostics];
   }
@@ -53,6 +55,7 @@ export class AutoSession {
     if (this.running) this.routine?.runEnd();
     this.running = false;
     this.lastCommand = { ...SAFE_COMMAND };
+    this.lastRawCommand = { ...SAFE_COMMAND };
     if (this.routine) this.diagnostics = [...this.routine.diagnostics];
   }
 
@@ -71,6 +74,11 @@ export class AutoSession {
 
   getCommand(): AutoCommand {
     return { ...this.lastCommand };
+  }
+
+  /** Student routine output before the firmware low-battery safety cut. */
+  getRawCommand(): AutoCommand {
+    return { ...this.lastRawCommand };
   }
 
   getState(): AutoState {
@@ -105,10 +113,12 @@ export class AutoSession {
     };
     if (!this.running || !this.routine?.ok) {
       this.lastCommand = { ...SAFE_COMMAND };
+      this.lastRawCommand = { ...SAFE_COMMAND };
       return;
     }
     const raw = this.routine.runLoop(this.lastState);
     this.diagnostics = [...this.routine.diagnostics];
+    this.lastRawCommand = { ...raw };
     this.lastCommand = applyBatterySafety(raw, batt);
   }
 }

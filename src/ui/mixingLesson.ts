@@ -10,6 +10,9 @@ import {
 } from "../sim/constants";
 import { explainArcadeMix, slewMotors, stickToUnits } from "../sim/driveMixer";
 import { clamp } from "../sim/math";
+import { checkMixPrediction } from "../teach/predictMix";
+import { drawStripChart, StripChartBuffer } from "../teach/stripChart";
+import { unitBadge } from "../teach/uiBits";
 
 export interface MixingLessonHost {
   onBack: () => void;
@@ -35,6 +38,14 @@ export class MixingLesson {
   private lastTs = 0;
   private stick: HTMLCanvasElement | null = null;
   private preview: HTMLCanvasElement | null = null;
+  private predictOn = false;
+  private predictedLeft = 0;
+  private predictedRight = 0;
+  private predictionNote = "Pick a preset or stick pose, enter your predicted left and right PWM, then check.";
+  private predictionChecked = false;
+  private chartOn = false;
+  private chart = new StripChartBuffer();
+  private chartTime = 0;
 
   constructor(root: HTMLElement, host: MixingLessonHost) {
     this.root = root;
@@ -59,7 +70,7 @@ export class MixingLesson {
         <div class="lesson-head">
           <button data-back>Menu</button>
           <div>
-            <h1>Stick-to-Motor Arcade Mixing</h1>
+            <h1>Stick-to-Motor Arcade Mixing ${unitBadge("Unit 2")}</h1>
             <p>Clyde's firmware mix: left = throttle + turn, right = throttle − turn. Positive turn is a right turn.</p>
           </div>
         </div>
@@ -71,7 +82,17 @@ export class MixingLesson {
             <div class="sandbox-toolbar">
               <button data-aux>AUX 40% Precision</button>
               <button data-slew class="selected">Show Firmware Slew</button>
+              <button data-predict>Predict Then Check</button>
+              <button data-chart>PWM Strip Chart</button>
             </div>
+            <div class="predict-box hidden" id="predict-box">
+              <p class="builder-hint">Predict left and right PWM before the firmware answer is shown.</p>
+              <label>Predicted left <input id="pred-left" type="number" min="-255" max="255" value="0" /></label>
+              <label>Predicted right <input id="pred-right" type="number" min="-255" max="255" value="0" /></label>
+              <button type="button" data-check-pred>Check prediction</button>
+              <pre class="math-board" id="pred-note">${this.predictionNote}</pre>
+            </div>
+            <canvas id="mix-strip" class="strip-chart hidden" width="320" height="110"></canvas>
             <div class="sandbox-toolbar">
               <button data-preset="forward">Straight Forward</button>
               <button data-preset="arc">Full-Throttle Arc</button>
@@ -114,6 +135,24 @@ export class MixingLesson {
       btn.addEventListener("click", () => this.applyPreset(btn.dataset.preset as PresetId));
     });
     this.root.querySelector("[data-reset-preview]")!.addEventListener("click", () => this.resetPreview());
+    this.root.querySelector("[data-predict]")!.addEventListener("click", () => {
+      this.predictOn = !this.predictOn;
+      this.predictionChecked = false;
+      this.root.querySelector("[data-predict]")!.classList.toggle("selected", this.predictOn);
+      this.root.querySelector("#predict-box")!.classList.toggle("hidden", !this.predictOn);
+    });
+    this.root.querySelector("[data-chart]")!.addEventListener("click", () => {
+      this.chartOn = !this.chartOn;
+      this.root.querySelector("[data-chart]")!.classList.toggle("selected", this.chartOn);
+      this.root.querySelector("#mix-strip")!.classList.toggle("hidden", !this.chartOn);
+    });
+    this.root.querySelector("[data-check-pred]")!.addEventListener("click", () => this.checkPrediction());
+    this.root.querySelector("#pred-left")!.addEventListener("input", (e) => {
+      this.predictedLeft = Number((e.target as HTMLInputElement).value);
+    });
+    this.root.querySelector("#pred-right")!.addEventListener("input", (e) => {
+      this.predictedRight = Number((e.target as HTMLInputElement).value);
+    });
     this.bindStick();
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
@@ -159,6 +198,8 @@ export class MixingLesson {
   }
 
   private applyPreset(id: PresetId): void {
+    this.predictionChecked = false;
+    this.predictionNote = "Pick a preset or stick pose, enter your predicted left and right PWM, then check.";
     this.preset = id;
     this.presetTime = 0;
     if (id === "forward") {
@@ -244,15 +285,49 @@ export class MixingLesson {
       if (this.trail.length > 240) this.trail.shift();
     }
 
+    this.chartTime += dt;
+    this.chart.push({
+      t: this.chartTime,
+      cmdLeft: target.left,
+      cmdRight: target.right,
+      slewLeft: this.motors.left,
+      slewRight: this.motors.right,
+      observerSpeedInPerS: Math.abs(v) / 0.0254,
+    });
     this.drawStick();
     this.drawPreview(left, right);
     this.drawMath(breakdown);
+    if (this.chartOn) {
+      const canvas = this.root.querySelector("#mix-strip") as HTMLCanvasElement | null;
+      if (canvas) drawStripChart(canvas, this.chart.samples, false);
+    }
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  private checkPrediction(): void {
+    const result = checkMixPrediction(
+      { left: this.predictedLeft, right: this.predictedRight },
+      stickToUnits(this.throttle),
+      stickToUnits(this.turn),
+      this.aux,
+    );
+    this.predictionChecked = true;
+    this.predictionNote = [
+      result.bothOk ? "Match! Your prediction equals the firmware mix." : "Not yet. Compare your guess with the firmware result.",
+      `Firmware  L ${result.actual.left}   R ${result.actual.right}`,
+      `You       L ${result.predicted.left}   R ${result.predicted.right}`,
+      ...result.notes,
+    ].join("\n");
+    const note = this.root.querySelector("#pred-note");
+    if (note) note.textContent = this.predictionNote;
   };
 
   private drawMath(b: ReturnType<typeof explainArcadeMix>): void {
     const math = this.root.querySelector("#math");
-    if (math) {
+    const hideAnswer = this.predictOn && !this.predictionChecked;
+    if (math && hideAnswer) {
+      math.textContent = "Predict mode: firmware left/right stay hidden until you press Check prediction.";
+    } else if (math) {
       math.textContent = [
         `Raw stick     throttle ${Math.round(b.rawThrottle)}   turn ${Math.round(b.rawTurn)}`,
         `Deadband 15   throttle ${Math.round(b.throttle)}   turn ${Math.round(b.turn)}`,
@@ -267,10 +342,17 @@ export class MixingLesson {
         `Slewed motors  L ${Math.round(this.motors.left)}   R ${Math.round(this.motors.right)}`,
       ].join("\n");
     }
-    this.setMeter("lt", "ltv", b.left);
-    this.setMeter("ls", "lsv", this.motors.left);
-    this.setMeter("rt", "rtv", b.right);
-    this.setMeter("rs", "rsv", this.motors.right);
+    if (hideAnswer) {
+      this.setMeter("lt", "ltv", 0);
+      this.setMeter("ls", "lsv", 0);
+      this.setMeter("rt", "rtv", 0);
+      this.setMeter("rs", "rsv", 0);
+    } else {
+      this.setMeter("lt", "ltv", b.left);
+      this.setMeter("ls", "lsv", this.motors.left);
+      this.setMeter("rt", "rtv", b.right);
+      this.setMeter("rs", "rsv", this.motors.right);
+    }
   }
 
   private setMeter(meterId: string, valueId: string, value: number): void {

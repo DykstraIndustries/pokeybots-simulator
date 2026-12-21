@@ -81,6 +81,7 @@ import { EMPTY_INPUT } from "./types";
 interface InternalRobot {
   cfg: RobotConfig;
   motors: { left: number; right: number };
+  target: { left: number; right: number };
   servoUs: number;
   trigger: number;
   score: number;
@@ -401,6 +402,7 @@ export class Simulation {
     this.internals = this.robotsCfg.map((cfg) => ({
       cfg,
       motors: { left: 0, right: 0 },
+      target: { left: 0, right: 0 },
       servoUs: SERVO_MIN_US,
       trigger: 0,
       score: 0,
@@ -462,8 +464,8 @@ export class Simulation {
         left: motorPwm(inner.motors.left),
         right: motorPwm(inner.motors.right),
         arm: Math.round(((inner.servoUs - SERVO_MIN_US) / (SERVO_MAX_US - SERVO_MIN_US)) * ARM_MAX_DEG),
-        targetLeft: motorPwm(inner.motors.left),
-        targetRight: motorPwm(inner.motors.right),
+        targetLeft: motorPwm(inner.target.left),
+        targetRight: motorPwm(inner.target.right),
       },
       score: inner.score,
       clearanceMm: inner.cfg.clearanceMm,
@@ -500,6 +502,7 @@ export class Simulation {
 
     if (inner.disabled) {
       inner.motors = { left: 0, right: 0 };
+      inner.target = { left: 0, right: 0 };
       inner.servoUs = slewServo(inner.servoUs, SERVO_MIN_US, dt);
       body.setLinearVelocity(Vec2(0, 0));
       body.setAngularVelocity(0);
@@ -509,6 +512,7 @@ export class Simulation {
     const mixed = input.tank
       ? mixTank(input.tank.left, input.tank.right)
       : mixDrive(input.throttle, input.turn, input.aux, this.settings.driveMode);
+    inner.target = { left: mixed.left, right: mixed.right };
     inner.motors = slewMotors(inner.motors, mixed, dt, this.settings.driveMode);
 
     const left = motorCommand(inner.motors.left, this.settings.driveMode);
@@ -702,6 +706,7 @@ export class Simulation {
       body.setLinearVelocity(Vec2(0, 0));
       body.setAngularVelocity(0);
       this.internals[i].motors = { left: 0, right: 0 };
+      this.internals[i].target = { left: 0, right: 0 };
     }
   }
 

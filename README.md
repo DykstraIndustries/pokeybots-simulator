@@ -22,6 +22,7 @@ npm run package
 
 - `pokeybots-simulator-web.zip` — static site with `index.html` at the zip root
 - `pokeybots-simulator-standalone.html` — single-file offline build
+- `lessons/` — standalone offline math mini-labs
 - `EMBED_README.md` — hosting and iframe notes
 
 ## What's included
@@ -33,6 +34,8 @@ npm run package
 - **3-ft Qualification / Functionality Test**: drive 3 ft, pop the target balloon, turn around, and return across the start line
 - **Arcade Mixing Lesson**: virtual joystick, deadband ring, live `left = throttle + turn` math, slew gauges, and a mini-robot preview
 - **Autonomous Sandbox**: edit the real-robot `autonomous.cpp` hooks and run them at the 10 ms control tick
+- Teacher / observer run log with CSV export, low-battery test, servo µs readout, and observer-only measurements
+- Standalone math lessons in `lessons/` (open `lessons/index.html` offline)
 
 Referee / ref-mode is intentionally out of scope.
 
