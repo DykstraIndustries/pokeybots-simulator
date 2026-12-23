@@ -3,7 +3,7 @@ name: Deploy GitHub Pages
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, cursor/v7-builder-pop-odds-5993]
 
 permissions:
   contents: read
