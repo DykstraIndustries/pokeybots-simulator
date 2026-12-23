@@ -7,4 +7,4 @@
 
 void pixel_begin();
 // state: robot state; pair_result: 0 none, 1 paired ok, 2 failed, 3 paired but robot_id changed.
-void pixel_update(uint32_t now_ms, RobotState state, uint8_t pair_result);
+void pixel_update(uint32_t now_ms, RobotState state, uint8_t pair_result, bool desk = false);

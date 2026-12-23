@@ -64,6 +64,7 @@ enum CtrlFlags : uint8_t {
   CF_PRECISION   = 0x08,  // precision (AUX) scaling is active (already applied to left/right)
   CF_RAW_ARCADE  = 0x10,  // left = throttle, right = turn: the robot mixes (see arcade_mix)
   CF_ARM_PROPORTIONAL = 0x20,  // arm is a pot position in degrees 0..180 (else 0 / 180 from a POKE button)
+  CF_DESK        = 0x40,  // spare bit: controller MODE DESK requests desk-practice (PROTO_VERSION stays 2)
 };
 
 // Units (real-life / bit-resolution, for teaching):
@@ -124,6 +125,7 @@ enum TelemFlags : uint8_t {
   // Ref-box additions (bits 0x20 and 0x40 were unused):
   TF_REF_LOST = 0x20,  // paired ref silent for REF_TIMEOUT_MS (information; only autonomous reacts)
   TF_AUTO     = 0x40,  // ref autonomous mode is running on this robot (with RS_AUTONOMOUS)
+  TF_DESK     = 0x80,  // spare bit: desk-practice is active (no Ref beacon heard)
 };
 
 struct __attribute__((packed)) TelemetryPkt {

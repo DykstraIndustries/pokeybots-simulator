@@ -29,7 +29,7 @@ uint8_t scale(uint8_t v) { return (uint8_t)((uint16_t)v * STATUS_PIXEL_BRIGHT_PC
 
 void pixel_begin() { s_started = false; }   // do not touch GPIO9 yet (BOOT strap)
 
-void pixel_update(uint32_t now, RobotState st, uint8_t pair_result) {
+void pixel_update(uint32_t now, RobotState st, uint8_t pair_result, bool desk) {
   if (now < STATUS_PIXEL_BOOT_MS) return;
   if (!s_started) {
     s_ok = rmtInit(STATUS_PIXEL_PIN, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
@@ -41,7 +41,7 @@ void pixel_update(uint32_t now, RobotState st, uint8_t pair_result) {
   else if (pair_result == 2) look = LOOK_FAILSAFE;
   else if (pair_result == 1) look = LOOK_PAIRING;
   else switch (st) {
-    case RS_LIVE: look = LOOK_LIVE; break;
+    case RS_LIVE: look = desk ? LOOK_DESK : LOOK_LIVE; break;
     case RS_STANDBY: look = LOOK_STANDBY; break;
     case RS_PAIRING: look = LOOK_PAIRING; break;
     case RS_AUTONOMOUS: look = LOOK_AUTONOMOUS; break;
@@ -65,5 +65,5 @@ void pixel_update(uint32_t now, RobotState st, uint8_t pair_result) {
 
 #else
 void pixel_begin() {}
-void pixel_update(uint32_t, RobotState, uint8_t) {}
+void pixel_update(uint32_t, RobotState, uint8_t, bool) {}
 #endif

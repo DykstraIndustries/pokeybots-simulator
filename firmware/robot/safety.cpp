@@ -50,12 +50,15 @@ static uint16_t s_ovr_seen = 0;       // last in.ovr_count processed
 static bool s_need_ack = false;       // an override ended: the driver must press READY to take the robot back
 static bool s_ack_pressed = false;
 static bool s_ready_btn_prev = false;
+static bool s_desk_auto = false;      // local autonomous in desk-practice (no Ref beacon)
+static bool s_r3_prev = false;
 
 void safety_begin() {
   s_live = false; s_killed = false;
   s_auto_armed = false; s_auto_running = false; s_auto_start = 0;
   s_ovr_active = false; s_ovr_seen = 0;
   s_need_ack = false; s_ack_pressed = false; s_ready_btn_prev = false;
+  s_desk_auto = false; s_r3_prev = false;
 }
 
 static void blocked(OutputCommand &out) {
@@ -87,6 +90,7 @@ static void end_override() {
 // ref has shown AUTO off and on again; an override must be taken again.
 static void drop_modes() {
   s_auto_armed = false;
+  s_desk_auto = false;
   end_override();
 }
 
@@ -103,6 +107,7 @@ uint8_t safety_telem_flags(const ControlState &in, const OutputCommand &out, uin
   if (ref_active(in) && in.ref_killed) f |= TF_REF_KILL;
   if (REF_ENABLED && in.ref_paired && (uint32_t)(now_ms - in.ref_ms) > (uint32_t)REF_TIMEOUT_MS) f |= TF_REF_LOST;
   if (s_auto_running) f |= TF_AUTO;
+  if ((in.flags & CF_DESK) && !in.ref_heard) f |= TF_DESK;
   if (!out.motors_enabled) f |= TF_INHIBIT;
   // Tell the remote when READY is on but a proportional arm is not at rest, so it can
   // show a distinct "release the trigger" pattern instead of ordinary STANDBY.
@@ -126,6 +131,7 @@ static RobotState evaluate(const ControlState &in, bool pairing, bool batt_cut,
 
   if (REF_ENABLED) kill_latch_update(link_good, kill_now, ready, neutral);   // so KILL is seen by rules 4 and 5
 
+  if (in.ref_heard) s_desk_auto = false;   // Ref beacon: desk-practice yields immediately
   if (ref_active(in) && in.ref_killed) { drop_modes(); blocked(out); return RS_REF_STOP; }
   if (pairing)                 { drop_modes(); blocked(out); return RS_PAIRING; }
   if (batt_cut)                { drop_modes(); blocked(out); return RS_LOWBATT_CUT; }
@@ -158,7 +164,40 @@ static RobotState evaluate(const ControlState &in, bool pairing, bool batt_cut,
     }
   }
 
+  // Desk-practice: CF_DESK and no Ref beacon yet. Local teleop uses the usual READY path.
+  // Short stick press (BTN_R3) toggles local autonomous. A Ref beacon ends desk-practice at once.
+  const bool desk_local = (in.flags & CF_DESK) && !in.ref_heard;
+  const bool r3 = link_good && (in.buttons & BTN_R3) != 0;
+  if (desk_local && r3 && !s_r3_prev && ready && neutral && !kill_now && !s_killed) {
+    s_desk_auto = !s_desk_auto;
+    if (s_desk_auto) { s_auto_running = false; }
+  }
+  s_r3_prev = r3;
+  if (!desk_local) s_desk_auto = false;
+
+  if (desk_local && s_desk_auto && AUTONOMOUS_ENABLED) {
+    if (!in.ever_valid) { s_desk_auto = false; blocked(out); return RS_STANDBY; }
+    if (!link_good)     { s_desk_auto = false; blocked(out); return RS_FAILSAFE; }
+    if (kill_now || s_killed) { s_desk_auto = false; blocked(out); return RS_KILLED; }
+    if (!s_auto_running) { auto_begin(); s_auto_running = true; s_auto_start = now_ms; }
+    AutoState st;
+    st.now_ms = now_ms;
+    st.since_ms = (uint32_t)(now_ms - s_auto_start);
+    st.vbat_mv = battery_mv();
+    st.batt = battery_state();
+    const AutoCommand c = auto_loop(st);
+    out.left  = (int16_t)constrain((int32_t)c.left, -255, 255);
+    out.right = (int16_t)constrain((int32_t)c.right, -255, 255);
+    out.servo[0] = (uint8_t)constrain((int32_t)c.arm, 0, 180);
+    out.servo[1] = out.servo[2] = 0;
+    out.motors_enabled = true;
+    out.parking = c.park_arm;
+    s_live = false;
+    return RS_AUTONOMOUS;
+  }
+
   // ---- autonomous: only while the ref says RUN + AUTO and is heard
+  // When a Ref is present this path is unchanged: autonomous still outranks remote.
   if (REF_ENABLED && AUTONOMOUS_ENABLED) {
     const bool fresh = ref_fresh(in, now_ms);
     if (fresh && !in.ref_auto) s_auto_armed = true;               // AUTO seen off: the next ON is "fresh"

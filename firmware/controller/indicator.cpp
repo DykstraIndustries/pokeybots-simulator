@@ -54,6 +54,8 @@ void ind_update(uint32_t now, DisplayState ds, uint8_t overlay) {
     case DS_ROBOT_CUT: look = LOOK_BATT_CUT; break;
     case DS_SENSOR_FAULT: look = LOOK_FAULT; break;
     case DS_DESK: look = LOOK_DESK; break;
+    case DS_AUTONOMOUS: look = LOOK_AUTONOMOUS; break;
+    case DS_OVERRIDE: look = LOOK_OVERRIDE; break;
     default: look = LOOK_STANDBY; break;
   }
   StatusRgb c = status_rgb(look, now);

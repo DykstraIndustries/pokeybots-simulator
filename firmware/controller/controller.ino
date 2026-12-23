@@ -264,6 +264,7 @@ void build_control(ControlPkt &p) {
   if (ready_latched) flags |= CF_READY;
   if (kill_latched)  flags |= CF_KILL;
   flags |= CF_ARM_PROPORTIONAL;
+  if (mode_pos() == MODE_DESK) flags |= CF_DESK;   // robot desk-practice request
   int16_t l, r;
   arcade_mix(thr, turn, l, r);
   p.left = l;
@@ -283,11 +284,11 @@ DisplayState display_state(uint32_t now, bool sensor_fault) {
   if (kill_latched || telem.state == RS_KILLED) return DS_KILLED;
   switch (telem.state) {
     case RS_REF_STOP:    return DS_REF_STOP;
-    case RS_AUTONOMOUS:  return DS_REF_STOP;
-    case RS_OVERRIDE:    return DS_REF_STOP;
+    case RS_AUTONOMOUS:  return DS_AUTONOMOUS;
+    case RS_OVERRIDE:    return DS_OVERRIDE;
     case RS_LOWBATT_CUT: return DS_ROBOT_CUT;
     case RS_FAILSAFE:    return DS_LINK_LOST;
-    case RS_LIVE:        return ready_latched ? (mode_pos() == MODE_DESK ? DS_DESK : DS_LIVE) : DS_STANDBY;
+    case RS_LIVE:        return ready_latched ? ((mode_pos() == MODE_DESK || (telem.tflags & TF_DESK)) ? DS_DESK : DS_LIVE) : DS_STANDBY;
     case RS_STANDBY:
       if (link_up(now) && (telem.tflags & TF_WAIT_ARM)) return DS_WAIT_ARM;
       return DS_STANDBY;

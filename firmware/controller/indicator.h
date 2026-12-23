@@ -14,6 +14,8 @@ enum DisplayState : uint8_t {
   DS_ROBOT_CUT,
   DS_SENSOR_FAULT,
   DS_DESK,
+  DS_AUTONOMOUS,
+  DS_OVERRIDE,
 };
 enum DisplayOverlay : uint8_t {
   OV_ROBOT_LOW  = 0x01,

@@ -21,7 +21,9 @@ MODE does not choose autonomous vs remote. Stick press hold starts pairing. Ther
 
 ## Desk practice and Ref
 
-A robot and controller can drive with no Ref present. When a paired Ref beacon is heard, Ref authority wins. KILL, E-STOP, and failsafe still win. Autonomous vs remote priority is unchanged.
+MODE DRIVE keeps the existing teleop path. MODE DESK sets spare CONTROL flag `CF_DESK` (0x40). Packet size and `PROTO_VERSION` stay 2.
+
+When `CF_DESK` is set and no Ref beacon has been heard, the robot allows local teleop. A short stick press toggles local autonomous (`auto_loop`). The instant a Ref beacon is heard, desk-practice ends and Ref authority wins. When a Ref is present, autonomous-vs-remote priority is unchanged. KILL, E-STOP, and failsafe still win.
 
 ## Pairing
 

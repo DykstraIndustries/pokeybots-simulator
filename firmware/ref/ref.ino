@@ -23,6 +23,7 @@
 #include "link.h"
 #include "pairing.h"
 #include "serialcfg.h"
+#include "status_rgb.h"
 
 #if DEBUG_SERIAL || USB_PAIR_ENABLED
 #if !ARDUINO_USB_CDC_ON_BOOT
@@ -385,28 +386,25 @@ Rgb robot_color(uint8_t i, uint32_t now) {
   if (!configured(i)) return C_OFF;
   const RobotInfo &r = ref_robot(i);
   if (g_refuse_slot == (int8_t)i && (int32_t)(now - g_refuse_until) < 0) return C_WHITE;   // TAKE refused
-  if (!r.have_mac) return (now % 1000 < 500) ? C_WHITE : C_OFF;       // not paired: white 1 Hz blink
+  auto as_rgb = [](StatusRgb s) { return Rgb{s.r, s.g, s.b}; };
+  if (!r.have_mac) return as_rgb(status_rgb(LOOK_UNPAIRED, now));
   if (!ref_robot_fresh(i, now)) return C_DIM;                          // paired, not heard: dim white
   if (g_ovr == (int8_t)i && r.state != RS_OVERRIDE)                    // TAKE sent, robot not in override yet
     return ((now / 125) % 2) ? C_VIOLET : C_OFF;                       // violet 4 Hz blink
   Rgb c = C_DIM;
   bool overlay_ok = false;                                             // battery blips on calm states only
   switch (r.state) {
-    case RS_STANDBY:    c = C_YELLOW; overlay_ok = true; break;
-    case RS_LIVE:       c = C_GREEN;  overlay_ok = true; break;
-    case RS_AUTONOMOUS: c = C_CYAN;   overlay_ok = true; break;
-    case RS_OVERRIDE:   c = C_VIOLET; overlay_ok = true; break;                      // the ref is driving it
-    case RS_KILLED:     c = (now % 1000 < 500) ? C_RED : C_OFF; break;           // driver's own KILL
-    case RS_FAILSAFE:   c = ((now / 100) % 2) ? C_RED : C_OFF; break;            // driver link lost, 5 Hz
-    case RS_PAIRING:    c = ((now / 250) % 2) ? C_WHITE : C_OFF; break;          // 2 Hz
-    case RS_LOWBATT_CUT: {
-      const uint32_t t = now % 1500;                                             // triple flash
-      c = (t < 100 || (t >= 200 && t < 300) || (t >= 400 && t < 500)) ? C_RED : C_OFF;
-      break;
-    }
+    case RS_STANDBY:    c = as_rgb(status_rgb(LOOK_STANDBY, now)); overlay_ok = true; break;
+    case RS_LIVE:       c = as_rgb(status_rgb((r.tflags & TF_DESK) ? LOOK_DESK : LOOK_LIVE, now)); overlay_ok = true; break;
+    case RS_AUTONOMOUS: c = as_rgb(status_rgb(LOOK_AUTONOMOUS, now)); overlay_ok = true; break;
+    case RS_OVERRIDE:   c = as_rgb(status_rgb(LOOK_OVERRIDE, now)); overlay_ok = true; break;
+    case RS_KILLED:     c = as_rgb(status_rgb(LOOK_KILLED, now)); break;
+    case RS_FAILSAFE:   c = as_rgb(status_rgb(LOOK_FAILSAFE, now)); break;
+    case RS_PAIRING:    c = as_rgb(status_rgb(LOOK_PAIRING, now)); break;
+    case RS_LOWBATT_CUT: c = as_rgb(status_rgb(LOOK_BATT_CUT, now)); break;
     case RS_REF_STOP:
-      if (r.tflags & TF_REF_KILL) c = C_RED;                                     // ref KILL latched
-      else { c = C_BLUE; overlay_ok = true; }                                    // held by the ref (ALL OFF)
+      if (r.tflags & TF_REF_KILL) c = as_rgb(status_rgb(LOOK_KILLED, now));
+      else { c = as_rgb(status_rgb(LOOK_REF_STOP, now)); overlay_ok = true; }
       break;
     default: break;
   }
@@ -418,18 +416,20 @@ Rgb robot_color(uint8_t i, uint32_t now) {
 }
 
 Rgb overall_color(uint32_t now) {
-  if (g_estop) {                                                       // E-STOP: tripped = red 5 Hz, latched (released) = red 1 Hz
+  auto as_rgb = [](StatusRgb s) { return Rgb{s.r, s.g, s.b}; };
+  if (g_estop) {
     const bool tripped = REF_ESTOP_FITTED && input_down(IN_ESTOP);
-    return tripped ? (((now / 100) % 2) ? C_RED : C_OFF) : ((now % 1000 < 500) ? C_RED : C_OFF);
+    return as_rgb(status_rgb(tripped ? LOOK_ESTOP : LOOK_KILLED, now));
   }
-  if (inputs_fault()) return ((now / 250) % 2) ? C_RED : C_BLUE;       // inputs dead (no MCP, or it stopped), all held
-  for (uint8_t i = 0; i < REF_ROBOTS; i++) if (configured(i) && g_run[i] && !g_killed[i]) return C_GREEN;
-  return C_BLUE;
+  if (inputs_fault()) return as_rgb(status_rgb(LOOK_FAULT, now));
+  for (uint8_t i = 0; i < REF_ROBOTS; i++) if (configured(i) && g_run[i] && !g_killed[i]) return as_rgb(status_rgb(LOOK_LIVE, now));
+  return as_rgb(status_rgb(LOOK_REF_STOP, now));
 }
 
 Rgb auto_color(uint32_t now) {
-  if (!g_auto_armed) return ((now / 250) % 2) ? C_MAGENTA : C_OFF;     // AUTO switch was ON at power-up: set it OFF
-  if (g_auto) return C_CYAN;
+  auto as_rgb = [](StatusRgb s) { return Rgb{s.r, s.g, s.b}; };
+  if (!g_auto_armed) return as_rgb(status_rgb(LOOK_FAULT, now));     // AUTO switch was ON at power-up: set it OFF
+  if (g_auto) return as_rgb(status_rgb(LOOK_AUTONOMOUS, now));
   return C_OFF;
 }
 

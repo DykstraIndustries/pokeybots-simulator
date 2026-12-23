@@ -154,7 +154,8 @@ void loop() {
   }
   if (g_sleep_at != 0 && (int32_t)(now - g_sleep_at) >= 0) enter_deep_sleep();
 
-  pixel_update(now, g_state, pair_uart_result(now));
+  pixel_update(now, g_state, pair_uart_result(now),
+               (g_cs.flags & CF_DESK) && !g_cs.ref_heard);
 
 #if DEBUG_SERIAL
   if (now - g_last_dbg >= DEBUG_PERIOD_MS) {
