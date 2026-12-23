@@ -23,7 +23,7 @@ MODE does not choose autonomous vs remote. Stick press hold starts pairing. Ther
 
 MODE DRIVE keeps the existing teleop path. MODE DESK sets spare CONTROL flag `CF_DESK` (0x40). Packet size and `PROTO_VERSION` stay 2.
 
-When `CF_DESK` is set and no Ref beacon has been heard, the robot allows local teleop. A short stick press toggles local autonomous (`auto_loop`). The instant a Ref beacon is heard, desk-practice ends and Ref authority wins. When a Ref is present, autonomous-vs-remote priority is unchanged. KILL, E-STOP, and failsafe still win.
+When `CF_DESK` is set and no Ref beacon has been heard, the robot allows local teleop. A short stick press toggles local autonomous (`auto_loop`) and does not toggle raw arcade. A long hold for pairing does not start desk autonomous. MODE DRIVE still uses a short stick press for raw arcade. The instant a Ref beacon is heard, desk-practice ends and Ref authority wins. When a Ref is present, autonomous-vs-remote priority is unchanged. KILL, E-STOP, and failsafe still win. The controller LED shows desk teal only while the robot reports `TF_DESK`.
 
 ## Pairing
 

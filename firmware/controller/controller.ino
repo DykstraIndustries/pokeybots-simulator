@@ -248,6 +248,7 @@ void arm_process(uint32_t now) {
 }
 
 bool ready_latched = false, kill_latched = false, raw_arcade = false;
+bool desk_r3_pulse = false;   // one CONTROL packet with BTN_R3 after a short DESK release
 
 void build_control(ControlPkt &p) {
   memset(&p, 0, sizeof p);
@@ -273,6 +274,7 @@ void build_control(ControlPkt &p) {
   p.aux2 = 0;
   p.aux3 = 0;
   p.buttons = buttons_mask();
+  if (desk_r3_pulse) p.buttons |= BTN_R3;
   p.flags = flags;
   p.remote_mv = 0;
 }
@@ -288,7 +290,7 @@ DisplayState display_state(uint32_t now, bool sensor_fault) {
     case RS_OVERRIDE:    return DS_OVERRIDE;
     case RS_LOWBATT_CUT: return DS_ROBOT_CUT;
     case RS_FAILSAFE:    return DS_LINK_LOST;
-    case RS_LIVE:        return ready_latched ? ((mode_pos() == MODE_DESK || (telem.tflags & TF_DESK)) ? DS_DESK : DS_LIVE) : DS_STANDBY;
+    case RS_LIVE:        return ready_latched ? ((telem.tflags & TF_DESK) ? DS_DESK : DS_LIVE) : DS_STANDBY;
     case RS_STANDBY:
       if (link_up(now) && (telem.tflags & TF_WAIT_ARM)) return DS_WAIT_ARM;
       return DS_STANDBY;
@@ -380,11 +382,20 @@ void loop() {
   ready_latched = (mode == MODE_DRIVE || mode == MODE_DESK) && calibrated && sticks_ok(now);
   if (kill_latched) ready_latched = false;
 
-  if (stick_pressed()) {
-    raw_arcade = !raw_arcade;   // short press still toggles raw arcade; hold pairs
+  if (mode == MODE_DRIVE && stick_pressed()) {
+    raw_arcade = !raw_arcade;   // short press toggles raw arcade in DRIVE only
     DBG("[ctl] raw arcade %s\n", raw_arcade ? "ON" : "off");
+  } else {
+    stick_pressed();            // consume the edge; DESK does not toggle raw arcade
   }
-  if (!pairing && stick_down() && stick_down_ms(now) >= PAIR_HOLD_MS) start_pairing(now);
+  if (stick_released() && mode == MODE_DESK && stick_last_hold_ms() > 0 &&
+      stick_last_hold_ms() < PAIR_HOLD_MS) {
+    desk_r3_pulse = true;       // short DESK press: robot toggles local autonomous
+  }
+  if (!pairing && stick_down() && stick_down_ms(now) >= PAIR_HOLD_MS) {
+    desk_r3_pulse = false;      // long hold is pairing, not desk autonomous
+    start_pairing(now);
+  }
 
   const bool sensor_fault = calibrated ? !sticks_ok(now) : ((now > 1500) && !sticks_ok(now));
 
@@ -409,6 +420,7 @@ void loop() {
       p.flags |= CF_RAW_ARCADE;
     }
     if (esp_now_send(robot_mac, (const uint8_t *)&p, sizeof p) != ESP_OK) send_err++;
+    desk_r3_pulse = false;
   }
 
   DisplayState ds = display_state(now, sensor_fault);

@@ -10,6 +10,8 @@ static ModePos s_raw_mode = MODE_DRIVE;
 static uint32_t s_mode_changed = 0;
 static bool s_stick_raw = false, s_stick = false, s_stick_armed = false, s_stick_evt = false;
 static uint32_t s_stick_changed = 0, s_stick_since = 0;
+static bool s_stick_rel_evt = false;
+static uint32_t s_stick_last_hold = 0;
 
 static ModePos read_mode() {
   const bool a_low = digitalRead(PIN_MODE_A) == LOW;
@@ -26,7 +28,9 @@ void buttons_begin() {
   pinMode(PIN_STICK_PRESS, INPUT_PULLUP);
   s_raw_mode = s_mode = read_mode();
   s_stick_raw = s_stick = digitalRead(PIN_STICK_PRESS) == LOW;
-  s_stick_armed = !s_stick;          // held at plug-in: ignore until released (BOOT)
+    s_stick_armed = !s_stick;          // held at plug-in: ignore until released (BOOT)
+  s_stick_rel_evt = false;
+  s_stick_last_hold = 0;
   s_mode_changed = s_stick_changed = 0;
 }
 
@@ -42,6 +46,10 @@ void buttons_update(uint32_t now) {
     if (st) {
       if (s_stick_armed) { s_stick_evt = true; s_stick_since = now; }
     } else {
+      if (s_stick_armed && s_stick_since) {
+        s_stick_last_hold = now - s_stick_since;
+        s_stick_rel_evt = true;
+      }
       s_stick_armed = true;
       s_stick_since = 0;
     }
@@ -51,12 +59,13 @@ void buttons_update(uint32_t now) {
 ModePos mode_pos() { return s_mode; }
 bool stick_down() { return s_stick && s_stick_armed; }
 bool stick_pressed() { const bool e = s_stick_evt; s_stick_evt = false; return e; }
+bool stick_released() { const bool e = s_stick_rel_evt; s_stick_rel_evt = false; return e; }
 uint32_t stick_down_ms(uint32_t now) { return (stick_down() && s_stick_since) ? now - s_stick_since : 0; }
+uint32_t stick_last_hold_ms() { return s_stick_last_hold; }
 bool poke_down() { return false; }
 
 uint8_t buttons_mask() {
   uint8_t m = 0;
-  if (stick_down()) m |= BTN_R3;
   if (s_mode == MODE_STOP || s_mode == MODE_FAULT) m |= BTN_KILL;
   if (s_mode == MODE_DRIVE || s_mode == MODE_DESK) m |= BTN_READY;
   return m;
