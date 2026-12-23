@@ -775,10 +775,11 @@ export class App {
       input.step = String(step);
       input.value = String(value);
       const out = document.createElement("span");
-      out.textContent = String(value);
+      const decimals = step < 1 ? 2 : 0;
+      out.textContent = Number(value).toFixed(decimals);
       input.addEventListener("input", () => {
         const v = Number(input.value);
-        out.textContent = String(v);
+        out.textContent = v.toFixed(decimals);
         onChange(v);
         this.settings.guardians[team] = clampGuardian(this.settings.guardians[team], official);
         this.persist();

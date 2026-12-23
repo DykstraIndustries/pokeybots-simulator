@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { evaluatePopChance } from "../src/sim/pop";
 import { S1_PULSE_US } from "../src/sim/constants";
 import { combinedMassLegal } from "../src/sim/rules";
+import { DEFAULT_GUARDIANS, DEFAULT_ROBOTS } from "../src/sim/defaults";
 import type { BalloonState, RobotState } from "../src/sim/types";
 import type { WeaponPose } from "../src/sim/weapons";
 
@@ -89,6 +90,11 @@ describe("pop chance and rules", () => {
       ease: 0.5,
     });
     expect(near.chance).toBeGreaterThan(far.chance);
+  });
+
+  it("defaults balloon count to the lower middle of 1..6", () => {
+    expect(DEFAULT_ROBOTS.every((robot) => robot.balloons === 3)).toBe(true);
+    expect(DEFAULT_GUARDIANS[0].friction).toBe(0.66);
   });
 
   it("requires robot plus guardian under 453.6 g", () => {

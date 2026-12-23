@@ -29,7 +29,7 @@ const CENTER_ROBOT = {
   speedMul: rangeCenter(ROBOT_RANGES.speedMul),
   turnMul: rangeCenter(ROBOT_RANGES.turnMul),
   armLengthIn: rangeCenter(ROBOT_RANGES.armLengthIn),
-  balloons: Math.round(rangeCenter(ROBOT_RANGES.balloons)),
+  balloons: Math.floor(rangeCenter(ROBOT_RANGES.balloons)),
   clearanceMm: Math.round(rangeCenter(ROBOT_RANGES.clearanceMm)),
   massKg: rangeCenter(ROBOT_RANGES.massKg),
   traction: rangeCenter(ROBOT_RANGES.traction),
@@ -72,7 +72,7 @@ const CENTER_GUARDIAN: GuardianConfig = {
   shape: "wedge",
   sizeIn: rangeCenter(GUARDIAN_RANGES.sizeIn),
   massLb: rangeCenter(GUARDIAN_RANGES.massLb),
-  friction: rangeCenter(GUARDIAN_RANGES.friction),
+  friction: Number(rangeCenter(GUARDIAN_RANGES.friction).toFixed(2)),
 };
 
 export const DEFAULT_GUARDIANS: GuardianTuple = [

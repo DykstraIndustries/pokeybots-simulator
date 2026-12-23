@@ -456,20 +456,34 @@ export class MixingLesson {
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#3f8f3a";
+    ctx.fillStyle = "#3a8a36";
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(20, 70, 24, 0.28)";
-    for (let x = 0; x < w; x += 18) {
-      for (let y = 0; y < h; y += 14) {
-        if ((x + y) % 28 === 0) ctx.fillRect(x, y, 10, 3);
+    const tile = 28;
+    for (let y = 0; y < h; y += tile) {
+      for (let x = 0; x < w; x += tile) {
+        const odd = ((x / tile) + (y / tile)) % 2 === 0;
+        ctx.fillStyle = odd ? "#4aa344" : "#2f7a2c";
+        ctx.fillRect(x, y, tile, tile);
       }
     }
-    ctx.strokeStyle = "rgba(255,255,255,0.18)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 36) {
+    ctx.fillStyle = "rgba(18, 48, 16, 0.55)";
+    for (let i = 0; i < 220; i++) {
+      const sx = (i * 47) % w;
+      const sy = (i * 29) % h;
+      ctx.fillRect(sx, sy, 2, 3);
+    }
+    ctx.strokeStyle = "rgba(255, 248, 220, 0.72)";
+    ctx.lineWidth = 1.5;
+    for (let x = 0; x <= w; x += tile) {
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= h; y += tile) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(w, y + 0.5);
       ctx.stroke();
     }
     ctx.save();
