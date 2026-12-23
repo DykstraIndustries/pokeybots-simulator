@@ -20,7 +20,7 @@ import type {
   RobotState,
   SimSnapshot,
 } from "../sim/types";
-import { ROBOT_LENGTH, ROBOT_WIDTH } from "../sim/constants";
+import { ROBOT_LENGTH, ROBOT_WIDTH, S1_PULSE_US } from "../sim/constants";
 import { servoPulseUs } from "../teach/servo";
 
 export interface ViewTransform {
@@ -88,7 +88,7 @@ export class ArenaRenderer {
 
     this.drawField();
     if (overlay) this.drawQualificationOverlay(overlay);
-    if (teacher) this.drawTeacherMeasurements(teacher);
+    if (teacher) this.drawTeacherMeasurements(teacher, telemetry);
     if (trails) this.drawTrails(trails);
     for (const cube of snap.cubes) this.drawCube(cube.x, cube.y, cube.angle, cube.size);
     for (const g of snap.guardians) this.drawGuardian(g);
@@ -138,12 +138,12 @@ export class ArenaRenderer {
     }
     ctx.fillStyle = "#fff3bf";
     ctx.font = "0.055px sans-serif";
-    ctx.fillText("3 ft  ·  36 in", (overlay.startLineX + overlay.targetX) / 2, y - 0.07);
+    ctx.fillText("3 ft mark", (overlay.startLineX + overlay.targetX) / 2, y - 0.07);
     ctx.fillText("TARGET", overlay.targetX, overlay.rulerY + 0.12);
     ctx.restore();
   }
 
-  private drawTeacherMeasurements(overlay: TeacherMeasurementOverlay): void {
+  private drawTeacherMeasurements(overlay: TeacherMeasurementOverlay, telemetryOn = false): void {
     const ctx = this.ctx;
     const { scale, ox, oy } = this.view;
     ctx.save();
@@ -166,7 +166,11 @@ export class ArenaRenderer {
       if (inch % 12 === 0) ctx.fillText(String(inch), x, PLAY_BOTTOM - 0.08);
     }
     ctx.textAlign = "left";
-    ctx.fillText("Teacher tape measure (inches) — observer only", PLAY_LEFT + 0.04, PLAY_TOP + 0.08);
+    ctx.fillText(
+      "Teacher tape measure — observer only",
+      PLAY_LEFT + 0.04,
+      PLAY_TOP + (telemetryOn ? 0.22 : 0.08),
+    );
 
     overlay.robots.forEach((robot, i) => {
       ctx.strokeStyle = "#ffe066";
@@ -188,7 +192,7 @@ export class ArenaRenderer {
       ctx.fillStyle = "#fff8e8";
       ctx.font = "0.04px sans-serif";
       ctx.fillText(
-        `R${i + 1}  ${robot.distanceIn.toFixed(1)} in   (${robot.xIn.toFixed(1)}, ${robot.yIn.toFixed(1)})   ${robot.headingDeg.toFixed(0)}°`,
+        `R${i + 1}  ${robot.distanceIn.toFixed(1)}   (${robot.xIn.toFixed(1)}, ${robot.yIn.toFixed(1)})   ${robot.headingDeg.toFixed(0)}`,
         robot.x + 0.05,
         robot.y - 0.08,
       );
@@ -276,7 +280,7 @@ export class ArenaRenderer {
 
   drawPlacement(
     robots: RobotConfig[],
-    guardians: [{ shape: GuardianState["shape"]; sizeIn: number }, { shape: GuardianState["shape"]; sizeIn: number }],
+    guardians: { shape: GuardianState["shape"]; sizeIn: number }[],
     placement: MatchPlacement,
     selected: { kind: "robot" | "guardian"; index: number } | null,
   ): void {
@@ -305,17 +309,17 @@ export class ArenaRenderer {
       ctx.strokeRect(PLAY_RIGHT - ZONE_DEPTH, PLAY_TOP, ZONE_DEPTH, PLAY_BOTTOM - PLAY_TOP);
       ctx.setLineDash([]);
     });
-    placement.guardians.forEach((pose, team) => {
+    placement.guardians.forEach((pose, index) => {
       this.drawGuardian({
-        team: team as 0 | 1,
+        team: robots[index]?.team ?? ((index < 2 ? 0 : 1) as 0 | 1),
         x: pose.x,
         y: pose.y,
         angle: pose.angle,
-        shape: guardians[team].shape,
-        size: guardians[team].sizeIn * 0.0254,
+        shape: guardians[index].shape,
+        size: guardians[index].sizeIn * 0.0254,
       });
-      if (selected?.kind === "guardian" && selected.index === team) {
-        this.drawSelectRing(pose.x, pose.y, guardians[team].sizeIn * 0.0254 * 0.7);
+      if (selected?.kind === "guardian" && selected.index === index) {
+        this.drawSelectRing(pose.x, pose.y, guardians[index].sizeIn * 0.0254 * 0.7);
       }
     });
     robots.forEach((cfg, index) => {
@@ -334,13 +338,13 @@ export class ArenaRenderer {
         vy: 0,
         omega: 0,
         scale: cfg.scale,
-        length: ROBOT_LENGTH * cfg.scale,
-        width: ROBOT_WIDTH * cfg.scale,
+        length: (cfg.lengthIn || ROBOT_LENGTH / 0.0254) * 0.0254,
+        width: (cfg.widthIn || ROBOT_WIDTH / 0.0254) * 0.0254,
         balloonsRemaining: cfg.balloons,
         disabled: false,
         weapon: cfg.weapon,
-        armLength: cfg.armLengthIn * 0.0254 * cfg.scale,
-        servoUs: 1000,
+        armLength: cfg.armLengthIn * 0.0254,
+        servoUs: S1_PULSE_US.park,
         trigger: 0,
         motors: { left: 0, right: 0, arm: 0, targetLeft: 0, targetRight: 0 },
         score: 0,
@@ -355,6 +359,11 @@ export class ArenaRenderer {
         armTipX: 0,
         armTipY: 0,
         armAngle: pose.angle,
+        lengthIn: cfg.lengthIn,
+        widthIn: cfg.widthIn,
+        wheelDiameterIn: cfg.wheelDiameterIn,
+        heightIn: cfg.heightIn,
+        lastPopChance: 0,
       };
       this.drawRobot(fake);
       if (selected?.kind === "robot" && selected.index === index) {
@@ -473,10 +482,9 @@ export class ArenaRenderer {
       ctx.fillStyle = robot.team === 0 ? "#2f9e44" : "#e8590c";
       ctx.fillRect(-robot.length / 2, -robot.width / 2, 0.018, robot.width);
       ctx.fillStyle = "#222";
-      ctx.fillRect(-robot.length * 0.28, -robot.width / 2 - 0.012, robot.length * 0.22, 0.018);
-      ctx.fillRect(-robot.length * 0.28, robot.width / 2 - 0.006, robot.length * 0.22, 0.018);
-      ctx.fillRect(robot.length * 0.08, -robot.width / 2 - 0.012, robot.length * 0.22, 0.018);
-      ctx.fillRect(robot.length * 0.08, robot.width / 2 - 0.006, robot.length * 0.22, 0.018);
+      const wheel = Math.max(0.018, (robot.wheelDiameterIn || 2.5) * 0.0254 * 0.42);
+      ctx.fillRect(-wheel, -robot.width / 2 - 0.012, wheel * 2, 0.02);
+      ctx.fillRect(-wheel, robot.width / 2 - 0.008, wheel * 2, 0.02);
       ctx.fillStyle = robot.disabled ? "#ddd" : "#111";
       ctx.font = "0.045px sans-serif";
       ctx.textAlign = "center";
@@ -578,13 +586,13 @@ export class ArenaRenderer {
     ctx.textAlign = "left";
     snap.robots.forEach((robot, i) => {
       const x = ox + 8;
-      const y = oy + 16 + i * 16;
+      const y = oy + 18 + i * 16;
       ctx.fillStyle = "rgba(0,0,0,0.45)";
-      ctx.fillRect(x - 4, y - 12, 248, 16);
+      ctx.fillRect(x - 4, y - 12, 220, 16);
       ctx.fillStyle = "#f8f9fa";
       const us = servoPulseUs(robot.motors.arm);
       ctx.fillText(
-        `R${i + 1} L ${robot.motors.left} R ${robot.motors.right} A ${robot.motors.arm}° ${us} µs`,
+        `R${i + 1} L ${robot.motors.left} R ${robot.motors.right} A ${robot.motors.arm}  ${us}`,
         x,
         y,
       );

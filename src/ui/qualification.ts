@@ -177,7 +177,7 @@ export class QualificationMode {
     if (help) {
       help.textContent =
         this.mode === "manual"
-          ? "Manual: WASD drive, Space arm, Left Shift AUX precision. Gamepad left stick, right trigger, LB/RB AUX."
+          ? "Manual: WASD drive, Space arm, Left Shift Precision. Gamepad left stick, right trigger, LB/RB Precision."
           : "Autonomous Code runs the current autonomous.cpp at the 10 ms firmware tick. Edit it in the sandbox if the robot needs a new routine.";
     }
   }

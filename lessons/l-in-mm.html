@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CAD clearance inches and millimeters</title>
+    <style>
+      body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
+      a { color: #ffe066; } .card { max-width: 820px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+      input { width: 100%; } pre { background: #14110d; color: #ffe8a3; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>CAD clearance · inches and millimeters</h1>
+      <p>Onshape drawings can use either unit. 1 inch = 25.4 mm. Use this when you transfer a robot length, width, height, or wheel size from the simulator into CAD.</p>
+      <label>Inches <input id="inch" type="range" min="1" max="10" step="0.05" value="7.25" /></label>
+      <pre id="out"></pre>
+    </div>
+    <script>
+      function draw() {
+        const inch = Number(document.getElementById("inch").value);
+        document.getElementById("out").textContent = `${inch.toFixed(2)} in × 25.4 = ${(inch*25.4).toFixed(1)} mm`;
+      }
+      document.getElementById("inch").oninput = draw; draw();
+    </script>
+  </body>
+</html>

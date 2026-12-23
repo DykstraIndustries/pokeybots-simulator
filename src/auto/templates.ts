@@ -110,20 +110,20 @@ AutoCommand auto_loop(const AutoState &s) {
   if (s.batt == BS_CUT || s.batt == BS_SLEEP) {
     return c;
   }
-  if (s.since_ms < 2800) {
+  if (s.since_ms < 1800) {
     c.left = 122;
     c.right = 122;
     c.park_arm = true;
-  } else if (s.since_ms < 3600) {
+  } else if (s.since_ms < 2600) {
     c.left = 0;
     c.right = 0;
     c.arm = 180;
     c.park_arm = false;
-  } else if (s.since_ms < 7480) {
+  } else if (s.since_ms < 3850) {
     c.left = 128;
     c.right = -128;
     c.park_arm = true;
-  } else if (s.since_ms < 13000) {
+  } else if (s.since_ms < 9000) {
     c.left = 122;
     c.right = 122;
     c.park_arm = true;
@@ -144,7 +144,7 @@ export const HELPER_FUNCTIONS_CPP = `// Parameterized helpers — Unit 5
 #include "config.h"
 #include "autonomous.h"
 
-// 77 = 30% of 255. 102 = AUX 40% of 255.
+// 77 = 30% of 255. 102 = Precision 40% of 255.
 const int16_t CRUISE_PWM = 77;
 const int16_t POKE_PWM = 0;
 
@@ -171,7 +171,7 @@ AutoCommand poke(uint32_t startMs, uint32_t durationMs, const AutoState &s) {
   if (s.since_ms >= startMs && s.since_ms < startMs + durationMs) {
     c.left = POKE_PWM;
     c.right = POKE_PWM;
-    c.arm = 180;          // 180 deg = 1500 us full poke
+    c.arm = 180;          // 180 deg = 2000 us full poke (S1_PULSE_US)
     c.park_arm = false;
   }
   return c;

@@ -13,10 +13,14 @@ import {
   DEFAULT_GUARDIANS,
   DEFAULT_ROBOTS,
   PALETTE,
+  varyAi,
+  varyRobots,
 } from "../sim/defaults";
+import { formatInMm, ROBOT_RANGES } from "../sim/ranges";
+import { RULES_TEXT } from "../sim/rules";
 import { defaultArmLengthIn } from "../sim/weapons";
 import { createSimulation, type Simulation } from "../sim/simulation";
-import { ROBOT_LENGTH, ROBOT_WIDTH, SIM_DT } from "../sim/constants";
+import { IN, ROBOT_LENGTH, SIM_DT } from "../sim/constants";
 import {
   clampPoseToZone,
   defaultPlacement,
@@ -66,6 +70,7 @@ type Screen =
   | "sandbox"
   | "qualification"
   | "mixing"
+  | "lessons"
   | "placement"
   | "play";
 
@@ -95,7 +100,7 @@ export class App {
   private placementPick: PlacementPick = null;
   private placementDrag = false;
   private pendingRound: "start" | "next" | "restart" = "start";
-  private activeGuardianTeam: 0 | 1 = 0;
+  private activeGuardian = 0;
   private autoSource = SAFE_PLACEHOLDER_CPP;
   private autoSessions: (AutoSession | null)[] = [null, null, null, null];
   private sandbox: AutonomousSandbox | null = null;
@@ -125,6 +130,7 @@ export class App {
     this.runLog = loadRunLog();
     this.matchEvents = loadMatchEvents();
     this.assignDefaultControllers();
+    this.applyHashRoute();
     this.render();
     window.addEventListener("resize", this.onResize);
     window.addEventListener("keydown", this.onGlobalKey);
@@ -154,6 +160,7 @@ export class App {
     else if (this.screen === "sandbox") this.renderSandbox();
     else if (this.screen === "qualification") this.renderQualification();
     else if (this.screen === "mixing") this.renderMixing();
+    else if (this.screen === "lessons") this.renderLessons();
     else this.renderMenu();
   }
 
@@ -253,6 +260,14 @@ export class App {
         <button data-go="lessons">RELATED MATH LESSONS</button>
         <button data-go="settings">SETTINGS</button>
       </div>
+      <p class="hint">Class-period presets</p>
+      <div class="menu-actions" id="presets">
+        <button data-preset="arcade">Arcade Mixing Predict</button>
+        <button data-preset="mass">Cube Clearance and Mass Lab</button>
+        <button data-preset="qual">3-ft Auto Qualification</button>
+        <button data-preset="scrimmage">2v2 Strategy Scrimmage</button>
+      </div>
+      <p class="hint">${RULES_TEXT}</p>
       <div class="hint" id="hints"></div>
       <div class="gamepads hint" id="pads"></div>
     `;
@@ -289,13 +304,105 @@ export class App {
       btn.addEventListener("click", () => {
         const go = btn.dataset.go as Screen;
         if (go === "play") void this.beginPlacement("start");
-        else if ((go as string) === "lessons") window.location.href = "./lessons/index.html";
+        else if ((go as string) === "lessons") this.openLessons();
         else {
           this.screen = go;
           this.render();
         }
       });
     });
+    card.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => this.applyClassPreset(btn.dataset.preset ?? ""));
+    });
+  }
+
+  private applyHashRoute(): void {
+    const hash = window.location.hash.replace("#", "");
+    if (hash === "mixing" || hash === "l1" || hash === "arcade") this.screen = "mixing";
+    if (hash === "lessons") this.screen = "lessons";
+  }
+
+  private openLessons(): void {
+    const embedded = (window as unknown as { __POKEYBOTS_LESSONS__?: Record<string, string> }).__POKEYBOTS_LESSONS__;
+    if (embedded?.["index.html"]) {
+      this.screen = "lessons";
+      this.render();
+      return;
+    }
+    window.location.href = "./lessons/index.html";
+  }
+
+  private renderLessons(file = "index.html"): void {
+    this.stopLoop();
+    this.destroyLessonScreens();
+    const embedded = (window as unknown as { __POKEYBOTS_LESSONS__?: Record<string, string> }).__POKEYBOTS_LESSONS__;
+    const html = embedded?.[file];
+    if (!html) {
+      window.location.href = "./lessons/index.html";
+      return;
+    }
+    this.root.innerHTML = `<div class="shell lesson-shell"></div>`;
+    const shell = this.root.querySelector(".lesson-shell") as HTMLElement;
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    const style = document.createElement("style");
+    style.textContent = [...parsed.querySelectorAll("style")].map((node) => node.textContent ?? "").join("\n");
+    shell.appendChild(style);
+    const body = document.createElement("div");
+    body.innerHTML = parsed.body.innerHTML;
+    shell.appendChild(body);
+    for (const script of parsed.querySelectorAll("script")) {
+      const next = document.createElement("script");
+      next.textContent = script.textContent;
+      shell.appendChild(next);
+    }
+    shell.querySelectorAll("a").forEach((anchor) => {
+      const href = anchor.getAttribute("href") ?? "";
+      if (href.includes("index.html") && href.includes("..")) {
+        anchor.addEventListener("click", (event) => {
+          event.preventDefault();
+          this.toMenu();
+        });
+        return;
+      }
+      const name = href.replace(/^\.\//, "").split("#")[0];
+      if (embedded?.[name]) {
+        anchor.addEventListener("click", (event) => {
+          event.preventDefault();
+          if (name === "l1-stick-plane.html") {
+            this.screen = "mixing";
+            this.render();
+            return;
+          }
+          this.renderLessons(name);
+        });
+      }
+    });
+  }
+
+  private applyClassPreset(id: string): void {
+    if (id === "arcade") {
+      this.screen = "mixing";
+      this.render();
+      return;
+    }
+    if (id === "mass") {
+      this.openMassLab = true;
+      this.screen = "sandbox";
+      this.render();
+      return;
+    }
+    if (id === "qual") {
+      this.screen = "qualification";
+      this.render();
+      return;
+    }
+    if (id === "scrimmage") {
+      this.settings.numPlayers = 2;
+      this.settings.matchMode = "bo3";
+      this.assignDefaultControllers();
+      this.persist();
+      void this.beginPlacement("start");
+    }
   }
 
   private drawTeams(card: Element): void {
@@ -379,6 +486,9 @@ export class App {
       <div class="actions" style="margin-top:16px">
         <button data-back>Back</button>
         <button data-reset>Reset Defaults</button>
+        <button data-norm>Normalize all</button>
+        <button data-rand>Randomize all</button>
+        <button data-std>Standard variation</button>
       </div>
     `;
     const tabs = card.querySelector("#tabs")!;
@@ -423,19 +533,26 @@ export class App {
       });
       form.append(lab, input, out);
     };
-    addSlider("Size", 0.8, 1.25, 0.01, robot.scale, (v) => (robot.scale = v));
-    addSlider("Speed", 0.6, 1.4, 0.05, robot.speedMul, (v) => (robot.speedMul = v));
-    addSlider("Turn", 0.6, 1.4, 0.05, robot.turnMul, (v) => (robot.turnMul = v));
-    addSlider("Arm length (in)", 2.5, 11, 0.1, robot.armLengthIn, (v) => (robot.armLengthIn = v));
-    addSlider("Balloons", 1, 6, 1, robot.balloons, (v) => (robot.balloons = v));
-    addSlider("Ground clearance (mm)", 6, 32, 1, robot.clearanceMm, (v) => (robot.clearanceMm = v));
-    addSlider("Mass (kg)", 0.18, 0.48, 0.01, robot.massKg, (v) => {
+    addSlider(`Length  ${formatInMm(robot.lengthIn)}`, ROBOT_RANGES.lengthIn.min, ROBOT_RANGES.lengthIn.max, ROBOT_RANGES.lengthIn.step, robot.lengthIn, (v) => {
+      robot.lengthIn = v;
+      robot.scale = v / (ROBOT_LENGTH / IN);
+    });
+    addSlider(`Width  ${formatInMm(robot.widthIn)}`, ROBOT_RANGES.widthIn.min, ROBOT_RANGES.widthIn.max, ROBOT_RANGES.widthIn.step, robot.widthIn, (v) => (robot.widthIn = v));
+    addSlider(`Wheel size  ${formatInMm(robot.wheelDiameterIn)}`, ROBOT_RANGES.wheelDiameterIn.min, ROBOT_RANGES.wheelDiameterIn.max, ROBOT_RANGES.wheelDiameterIn.step, robot.wheelDiameterIn, (v) => (robot.wheelDiameterIn = v));
+    addSlider(`Height  ${formatInMm(robot.heightIn)}`, ROBOT_RANGES.heightIn.min, ROBOT_RANGES.heightIn.max, ROBOT_RANGES.heightIn.step, robot.heightIn, (v) => (robot.heightIn = v));
+    addSlider("Center of mass (− rear … + nose)", ROBOT_RANGES.comForeAft.min, ROBOT_RANGES.comForeAft.max, ROBOT_RANGES.comForeAft.step, robot.comForeAft, (v) => (robot.comForeAft = v));
+    addSlider("Speed", ROBOT_RANGES.speedMul.min, ROBOT_RANGES.speedMul.max, ROBOT_RANGES.speedMul.step, robot.speedMul, (v) => (robot.speedMul = v));
+    addSlider("Turn", ROBOT_RANGES.turnMul.min, ROBOT_RANGES.turnMul.max, ROBOT_RANGES.turnMul.step, robot.turnMul, (v) => (robot.turnMul = v));
+    addSlider("Arm length (in)", ROBOT_RANGES.armLengthIn.min, ROBOT_RANGES.armLengthIn.max, ROBOT_RANGES.armLengthIn.step, robot.armLengthIn, (v) => (robot.armLengthIn = v));
+    addSlider("Balloons", ROBOT_RANGES.balloons.min, ROBOT_RANGES.balloons.max, ROBOT_RANGES.balloons.step, robot.balloons, (v) => (robot.balloons = v));
+    addSlider("Ground clearance (mm)", ROBOT_RANGES.clearanceMm.min, ROBOT_RANGES.clearanceMm.max, ROBOT_RANGES.clearanceMm.step, robot.clearanceMm, (v) => (robot.clearanceMm = v));
+    addSlider("Mass (kg)", ROBOT_RANGES.massKg.min, ROBOT_RANGES.massKg.max, ROBOT_RANGES.massKg.step, robot.massKg, (v) => {
       robot.massKg = v;
       this.updateMassBadge(card, robot.massKg);
     });
     this.updateMassBadge(card, robot.massKg);
-    addSlider("Wheel traction", 0.4, 1.25, 0.01, robot.traction, (v) => (robot.traction = v));
-    addSlider("Drive torque", 0.5, 1.5, 0.01, robot.torque, (v) => (robot.torque = v));
+    addSlider("Wheel traction", ROBOT_RANGES.traction.min, ROBOT_RANGES.traction.max, ROBOT_RANGES.traction.step, robot.traction, (v) => (robot.traction = v));
+    addSlider("Drive torque", ROBOT_RANGES.torque.min, ROBOT_RANGES.torque.max, ROBOT_RANGES.torque.step, robot.torque, (v) => (robot.torque = v));
 
     const weaponLab = document.createElement("label");
     weaponLab.textContent = "Weapon";
@@ -455,6 +572,38 @@ export class App {
       this.render();
     });
     form.append(weaponLab, weapon, document.createElement("span"));
+
+    const mountLab = document.createElement("label");
+    mountLab.textContent = "Balloon location";
+    const mount = document.createElement("select");
+    (["rear", "left", "right", "top"] as const).forEach((value) => {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = value;
+      opt.selected = robot.balloonMount === value;
+      mount.appendChild(opt);
+    });
+    mount.addEventListener("change", () => {
+      robot.balloonMount = mount.value as RobotConfig["balloonMount"];
+      this.persist();
+    });
+    form.append(mountLab, mount, document.createElement("span"));
+
+    const attachLab = document.createElement("label");
+    attachLab.textContent = "Balloon attachment";
+    const attach = document.createElement("select");
+    (["string", "clip", "tape"] as const).forEach((value) => {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = value;
+      opt.selected = robot.balloonAttach === value;
+      attach.appendChild(opt);
+    });
+    attach.addEventListener("change", () => {
+      robot.balloonAttach = attach.value as RobotConfig["balloonAttach"];
+      this.persist();
+    });
+    form.append(attachLab, attach, document.createElement("span"));
 
     const swatches = card.querySelector("#swatches")!;
     PALETTE.forEach((color) => {
@@ -482,13 +631,29 @@ export class App {
       this.persist();
       this.render();
     });
+    card.querySelector("[data-norm]")!.addEventListener("click", () => {
+      this.robots = varyRobots(this.robots, "normalize");
+      this.persist();
+      this.render();
+    });
+    card.querySelector("[data-rand]")!.addEventListener("click", () => {
+      this.robots = varyRobots(this.robots, "randomize");
+      this.persist();
+      this.render();
+    });
+    card.querySelector("[data-std]")!.addEventListener("click", () => {
+      this.robots = varyRobots(this.robots, "standard");
+      this.persist();
+      this.render();
+    });
   }
 
   private updateMassBadge(card: Element, massKg: number): void {
     const badge = card.querySelector("#mass-badge");
     if (!badge) return;
-    badge.textContent = `${formatMassKg(massKg)} · ${massBadge(massKg)}`;
-    badge.classList.toggle("mass-badge-warn", isNonCompetitionMass(massKg));
+    const guardianLb = this.settings.guardians[this.activeRobot]?.massLb ?? 0;
+    badge.textContent = `${formatMassKg(massKg)} · ${massBadge(massKg, guardianLb)}`;
+    badge.classList.toggle("mass-badge-warn", isNonCompetitionMass(massKg, guardianLb));
   }
 
   private drawPreview(canvas: HTMLCanvasElement, robot: RobotConfig): void {
@@ -528,7 +693,7 @@ export class App {
     ctx.fill();
     ctx.fillStyle = "#1d2418";
     ctx.font = "12px sans-serif";
-    ctx.fillText(`${robot.clearanceMm} mm  ${robot.massKg.toFixed(2)} kg`, -36, 40);
+    ctx.fillText(`${formatInMm(robot.lengthIn)}  ${robot.massKg.toFixed(2)} kg`, -36, 40);
     for (let i = 0; i < robot.balloons; i++) {
       ctx.fillStyle = robot.team === 0 ? "#69db7c" : "#ffa94d";
       ctx.beginPath();
@@ -540,18 +705,17 @@ export class App {
 
   private drawGuardians(card: Element): void {
     const official = this.officialGuardians();
-    const team = this.activeGuardianTeam;
+    const team = this.activeGuardian;
     const cfg = this.settings.guardians[team];
     const maxSize = official ? 6 : 8;
-    const maxMass = official ? 0.5 : 1;
+    const maxMass = official ? 0.4 : 0.7;
     card.innerHTML = `
       <div class="brand">
         <h1>Balloon Guardians ${unitBadge("Unit 4")}</h1>
-        <p>Each team customizes shape, size, mass, and grip. Official limit is 6 in and 0.5 lb.</p>
+        <p>Each robot has a corresponding guardian. Combined robot + guardian weight must stay under 1 lb (453.6 g).</p>
       </div>
       <div class="tabs">
-        <button data-team="0" class="${team === 0 ? "selected" : ""}">Green guardian</button>
-        <button data-team="1" class="${team === 1 ? "selected" : ""}">Orange guardian</button>
+        ${this.robots.map((r, i) => `<button data-team="${i}" class="${team === i ? "selected" : ""}">${r.name} guardian</button>`).join("")}
       </div>
       <div class="form-grid" id="form"></div>
       <p class="hint">${official ? "Official rules clamp size and mass." : "Free-play allows larger guardians."}</p>
@@ -562,7 +726,7 @@ export class App {
     `;
     card.querySelectorAll<HTMLButtonElement>("[data-team]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        this.activeGuardianTeam = Number(btn.dataset.team) as 0 | 1;
+        this.activeGuardian = Number(btn.dataset.team);
         this.render();
       });
     });
@@ -624,7 +788,7 @@ export class App {
     addSlider("Size (in)", 3, maxSize, 0.1, cfg.sizeIn, (v) => {
       this.settings.guardians[team] = { ...this.settings.guardians[team], sizeIn: v };
     });
-    addSlider("Mass (lb)", 0.15, maxMass, 0.01, cfg.massLb, (v) => {
+    addSlider("Mass (lb)", 0.12, maxMass, 0.01, cfg.massLb, (v) => {
       this.settings.guardians[team] = { ...this.settings.guardians[team], massLb: v };
     });
     addSlider("Friction / grip", 0.12, 1.2, 0.01, cfg.friction, (v) => {
@@ -693,10 +857,7 @@ export class App {
     if (!this.renderer || !this.placement) return;
     this.renderer.drawPlacement(
       this.robots,
-      [
-        { shape: this.settings.guardians[0].shape, sizeIn: this.settings.guardians[0].sizeIn },
-        { shape: this.settings.guardians[1].shape, sizeIn: this.settings.guardians[1].sizeIn },
-      ],
+      this.settings.guardians.map((g) => ({ shape: g.shape, sizeIn: g.sizeIn })),
       this.placement,
       this.placementPick,
     );
@@ -706,13 +867,13 @@ export class App {
     if (!this.placement) return null;
     for (let i = 0; i < this.robots.length; i++) {
       const pose = this.placement.robots[i];
-      const reach = Math.max(ROBOT_LENGTH, ROBOT_WIDTH) * this.robots[i].scale * 0.7;
+      const reach = Math.max(this.robots[i].lengthIn, this.robots[i].widthIn) * IN * 0.7;
       if (Math.hypot(pose.x - x, pose.y - y) <= reach) return { kind: "robot", index: i };
     }
-    for (let team = 0; team < 2; team++) {
-      const pose = this.placement.guardians[team];
-      const reach = this.settings.guardians[team].sizeIn * 0.0254 * 0.7;
-      if (Math.hypot(pose.x - x, pose.y - y) <= reach) return { kind: "guardian", index: team };
+    for (let i = 0; i < 4; i++) {
+      const pose = this.placement.guardians[i];
+      const reach = this.settings.guardians[i].sizeIn * 0.0254 * 0.7;
+      if (Math.hypot(pose.x - x, pose.y - y) <= reach) return { kind: "guardian", index: i };
     }
     return null;
   }
@@ -725,14 +886,19 @@ export class App {
       this.placement.robots[this.placementPick.index] = clampPoseToZone(
         { ...pose, x, y },
         cfg.team,
-        (ROBOT_LENGTH * cfg.scale) / 2,
-        (ROBOT_WIDTH * cfg.scale) / 2,
+        (cfg.lengthIn * IN) / 2,
+        (cfg.widthIn * IN) / 2,
       );
     } else {
-      const team = this.placementPick.index as 0 | 1;
-      const size = this.settings.guardians[team].sizeIn * 0.0254;
-      const pose = this.placement.guardians[team];
-      this.placement.guardians[team] = clampPoseToZone({ ...pose, x, y }, team, size / 2, size / 2);
+      const index = this.placementPick.index;
+      const size = this.settings.guardians[index].sizeIn * 0.0254;
+      const pose = this.placement.guardians[index];
+      this.placement.guardians[index] = clampPoseToZone(
+        { ...pose, x, y },
+        this.robots[index].team,
+        size / 2,
+        size / 2,
+      );
     }
   }
 
@@ -741,7 +907,7 @@ export class App {
     if (this.placementPick.kind === "robot") {
       this.placement.robots[this.placementPick.index].angle += delta;
     } else {
-      this.placement.guardians[this.placementPick.index as 0 | 1].angle += delta;
+      this.placement.guardians[this.placementPick.index].angle += delta;
     }
     this.redrawPlacement();
   }
@@ -784,6 +950,9 @@ export class App {
       <div class="actions" style="margin-top:16px">
         <button data-back>Back</button>
         <button data-reset>Reset Defaults</button>
+        <button data-norm>Normalize all</button>
+        <button data-rand>Randomize all</button>
+        <button data-std>Standard variation</button>
       </div>
     `;
     const tabs = card.querySelector("#tabs")!;
@@ -865,6 +1034,21 @@ export class App {
       this.persist();
       this.render();
     });
+    card.querySelector("[data-norm]")!.addEventListener("click", () => {
+      this.ai = varyAi(this.ai, "normalize");
+      this.persist();
+      this.render();
+    });
+    card.querySelector("[data-rand]")!.addEventListener("click", () => {
+      this.ai = varyAi(this.ai, "randomize");
+      this.persist();
+      this.render();
+    });
+    card.querySelector("[data-std]")!.addEventListener("click", () => {
+      this.ai = varyAi(this.ai, "standard");
+      this.persist();
+      this.render();
+    });
   }
 
   private drawSettings(card: Element): void {
@@ -929,6 +1113,8 @@ export class App {
         s.guardians = [
           clampGuardian(s.guardians[0], true),
           clampGuardian(s.guardians[1], true),
+          clampGuardian(s.guardians[2], true),
+          clampGuardian(s.guardians[3], true),
         ];
       }
       this.render();
@@ -956,6 +1142,22 @@ export class App {
     addCheck("Teacher Measurements (Observer Only)", s.teacherMeasurements, (v) => (s.teacherMeasurements = v));
     addCheck("Match battery drain (simulated energy model, off by default)", s.batteryDrain, (v) => (s.batteryDrain = v));
     addCheck("Mute sounds", s.muted, (v) => (s.muted = v));
+    const easeLab = document.createElement("label");
+    easeLab.textContent = "Balloon pop ease";
+    const ease = document.createElement("input");
+    ease.type = "range";
+    ease.min = "0";
+    ease.max = "1";
+    ease.step = "0.05";
+    ease.value = String(s.popEase);
+    const easeOut = document.createElement("span");
+    easeOut.textContent = s.popEase.toFixed(2);
+    ease.addEventListener("input", () => {
+      s.popEase = Number(ease.value);
+      easeOut.textContent = s.popEase.toFixed(2);
+      this.persist();
+    });
+    form.append(easeLab, ease, easeOut);
     card.querySelector("[data-back]")!.addEventListener("click", () => {
       this.screen = "home";
       this.render();
@@ -966,10 +1168,6 @@ export class App {
     return this.settings.rulesMode !== "freeplay";
   }
 
-  private teamIsAi(team: 0 | 1): boolean {
-    return this.robots.filter((r) => r.team === team).every((r) => r.controller === null);
-  }
-
   private preparePlacement(randomizeAi: boolean): void {
     const base = this.placement ?? defaultPlacement(this.robots, this.settings.guardians);
     let next = sanitizePlacement(base, this.robots, this.settings.guardians);
@@ -977,10 +1175,9 @@ export class App {
       const rolled = randomizePlacement(this.robots, this.settings.guardians, () => Math.random());
       next = {
         robots: next.robots.map((pose, i) => (this.robots[i].controller === null ? rolled.robots[i] : pose)),
-        guardians: [
-          this.teamIsAi(0) ? rolled.guardians[0] : next.guardians[0],
-          this.teamIsAi(1) ? rolled.guardians[1] : next.guardians[1],
-        ],
+        guardians: [0, 1, 2, 3].map((i) =>
+          this.robots[i].controller === null ? rolled.guardians[i] : next.guardians[i],
+        ) as MatchPlacement["guardians"],
       };
     }
     this.placement = sanitizePlacement(next, this.robots, this.settings.guardians);
@@ -1200,7 +1397,7 @@ export class App {
       if (this.settings.batteryDrain) {
         const state = batteryDrainState(this.matchVbat);
         battery.classList.remove("hidden");
-        battery.textContent = `Simulated energy model · ${state.vbatMv} mV · ${battStateName(state.batt)}`;
+        battery.textContent = `Simulated energy model · ${state.vbatMv} · ${battStateName(state.batt)}`;
       } else {
         battery.classList.add("hidden");
       }
@@ -1213,7 +1410,8 @@ export class App {
           const who = r.controller === "auto" ? "AUTO" : r.controller === null ? "AI" : `P${r.controller + 1}`;
           const balloons = r.disabled ? "OUT" : `${r.balloonsRemaining} balloon${r.balloonsRemaining === 1 ? "" : "s"}`;
           const flags = [r.snagged ? "SNAGGED" : "", r.armBlocked ? "ARM BLOCKED" : ""].filter(Boolean).join(" · ");
-          return `<div class="robot-pill${r.snagged ? " snagged" : ""}" style="border-top:3px solid ${r.team === 0 ? "#2f9e44" : "#e8590c"}">${r.name} ${team}/${who}<br>${balloons}${flags ? `<br>${flags}` : ""}</div>`;
+          const pop = r.lastPopChance > 0 ? `<br>Pop chance ${Math.round(r.lastPopChance * 100)}` : "";
+          return `<div class="robot-pill${r.snagged ? " snagged" : ""}" style="border-top:3px solid ${r.team === 0 ? "#2f9e44" : "#e8590c"}">${r.name} ${team}/${who}<br>${balloons}${flags ? `<br>${flags}` : ""}${pop}</div>`;
         })
         .join("");
     }

@@ -18,17 +18,21 @@
       button { border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
       .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
       .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
+      canvas { width: 100%; background: #14110d; border-radius: 10px; }
+      .bar { height: 18px; background: #2f9e44; border-radius: 8px; }
     </style>
   </head>
   <body>
     <div class="wrap">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>L2 · PWM Percent &amp; Ratio Tables <span class="badge">6.RP.A.1–3</span></h1>
-      <p>Pokeybots PWM is a ratio of 255. 77/255 ≈ 30%. AUX 102/255 = 40%. Radio packets are 24 bytes at 50 Hz = 1,200 B/s. Competition mass is 300 g, which is less than ¾ lb (340 g).</p>
+      <p>Pokeybots PWM is a ratio of 255. 77/255 ≈ 30%. Precision 102/255 = 40%. Combined robot + guardian mass must stay under 1 lb (453.6 g).</p>
       <div class="card">
         <h2>Explorer</h2>
         <label>PWM <input id="pwm" type="range" min="0" max="255" value="77" /></label>
         <p id="explore"></p>
+        <div class="bar" id="bar"></div>
+        <canvas id="wheels" width="640" height="180"></canvas>
       </div>
       <div class="card">
         <h2>Practice rows</h2>
@@ -46,14 +50,29 @@
         const v = Number(pwm.value);
         document.getElementById("explore").textContent =
           `${v}/255 = ${(v/255).toFixed(3)} = ${(100*v/255).toFixed(1)}% of full PWM`;
+        document.getElementById("bar").style.width = `${(100*v/255).toFixed(1)}%`;
+        const c = document.getElementById("wheels");
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0,0,c.width,c.height);
+        ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,c.width,c.height);
+        ctx.fillStyle = "#f4f1ea"; ctx.fillRect(250,60,140,60);
+        const spin = v / 8;
+        ctx.fillStyle = "#222";
+        ctx.fillRect(270, 42, 28, 16);
+        ctx.fillRect(270, 122, 28, 16);
+        ctx.fillStyle = "#ffe066";
+        ctx.font = "16px sans-serif";
+        ctx.fillText(`2 wheels  PWM ${v}  speed arrow ${spin.toFixed(0)}`, 180, 30);
+        ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(390, 90); ctx.lineTo(390 + v * 0.7, 90); ctx.stroke();
       }
       pwm.addEventListener("input", refresh); refresh();
       const items = [
         { q: "77/255 as a percent (nearest whole number)", a: 30 },
-        { q: "AUX 102/255 as a percent", a: 40 },
+        { q: "Precision 102/255 as a percent", a: 40 },
         { q: "24 bytes × 50 Hz = ? bytes per second", a: 1200 },
-        { q: "¾ lb in grams (1 lb = 454 g, nearest gram)", a: 340 },
-        { q: "Is 300 g less than ¾ lb? 1 = yes, 0 = no", a: 1 },
+        { q: "1 lb in grams (nearest gram)", a: 454 },
+        { q: "Is 453 g under 1 lb? 1 = yes, 0 = no", a: 1 },
       ];
       document.getElementById("rows").innerHTML = items.map((item, i) =>
         `<tr><td>${item.q}</td><td><input data-i="${i}" type="number" /></td><td data-r="${i}"></td></tr>`

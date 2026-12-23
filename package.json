@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/copy-lessons.mjs",
+    "build": "tsc --noEmit && node scripts/sync-lesson-constants.mjs && vite build && node scripts/copy-lessons.mjs",
     "build:standalone": "npm run build && node scripts/build-standalone.mjs",
     "package": "node scripts/package-deliverables.mjs",
     "preview": "vite preview",

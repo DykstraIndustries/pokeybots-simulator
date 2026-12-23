@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L11 Pop Chance</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+      body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
+      a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
+      p, label { color: #d8ccb4; }
+      .wrap { max-width: 980px; margin: 0 auto; }
+      .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; margin: 12px 0; }
+      input[type=range] { width: 100%; accent-color: #2f9e44; }
+      canvas { width: 100%; background: #3f8f3a; border-radius: 10px; }
+      pre { background: #14110d; color: #ffe8a3; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+      button { border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>L11 · Pop Chance <span class="badge">7.SP.C · probability</span></h1>
+      <p>A poke is a chance, not a guarantee. The chance rises when the tack hits more squarely and when balloons are easier to pop. Write the chance as a fraction and as a percent.</p>
+      <div class="card">
+        <canvas id="view" width="640" height="220"></canvas>
+        <label>How square is the hit? <span id="sqv">0.70</span></label>
+        <input id="sq" type="range" min="0" max="1" step="0.05" value="0.70" />
+        <label>Balloon-pop ease <span id="ezv">0.50</span></label>
+        <input id="ez" type="range" min="0" max="1" step="0.05" value="0.50" />
+        <pre id="out"></pre>
+        <button id="try">Try 20 pokes</button>
+        <pre id="trials"></pre>
+      </div>
+    </div>
+    <script>
+      function chance(square, ease) {
+        return Math.max(0, Math.min(0.97, 0.08 + 0.84 * square * (0.4 + 0.6 * ease)));
+      }
+      function refresh() {
+        const square = Number(document.getElementById("sq").value);
+        const ease = Number(document.getElementById("ez").value);
+        document.getElementById("sqv").textContent = square.toFixed(2);
+        document.getElementById("ezv").textContent = ease.toFixed(2);
+        const p = chance(square, ease);
+        const frac = Math.round(p * 20);
+        document.getElementById("out").textContent =
+          `P(pop) = ${frac}/20 = ${Math.round((frac/20)*100)}%\nA glancing hit or a tougher balloon lowers the chance.`;
+        const c = document.getElementById("view");
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0,0,c.width,c.height);
+        ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,c.width,c.height);
+        ctx.fillStyle = "#ffa94d";
+        ctx.beginPath(); ctx.arc(420, 110, 48, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = "#222"; ctx.lineWidth = 6;
+        const ang = (1 - square) * 0.9;
+        ctx.beginPath(); ctx.moveTo(80, 110); ctx.lineTo(420 - 48, 110 + Math.sin(ang)*40); ctx.stroke();
+        ctx.fillStyle = "#fff8e8"; ctx.font = "16px sans-serif";
+        ctx.fillText(`square ${square.toFixed(2)}   ease ${ease.toFixed(2)}`, 20, 28);
+      }
+      document.getElementById("sq").oninput = refresh;
+      document.getElementById("ez").oninput = refresh;
+      document.getElementById("try").onclick = () => {
+        const p = chance(Number(document.getElementById("sq").value), Number(document.getElementById("ez").value));
+        let pops = 0;
+        for (let i = 0; i < 20; i++) if (Math.random() < p) pops++;
+        document.getElementById("trials").textContent = `${pops} pops in 20 tries = ${pops}/20 = ${(100*pops/20).toFixed(0)}%`;
+      };
+      refresh();
+    </script>
+  </body>
+</html>

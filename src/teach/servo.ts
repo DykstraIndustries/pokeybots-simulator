@@ -1,7 +1,7 @@
 import { ARM_MAX_DEG, SERVO_MAX_US, SERVO_MIN_US } from "../sim/constants";
 import { clamp } from "../sim/math";
 
-/** Real S1 mapping: 0° = 1000 µs park, 180° = 1500 µs full poke. */
+/** Real S1 mapping from S1_PULSE_US: 0° = park, 180° = full poke. */
 export function servoPulseUs(armDeg: number): number {
   const angle = clamp(armDeg, 0, ARM_MAX_DEG);
   return Math.round(SERVO_MIN_US + (angle * (SERVO_MAX_US - SERVO_MIN_US)) / ARM_MAX_DEG);

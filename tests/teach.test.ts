@@ -60,11 +60,11 @@ describe("teaching utilities", () => {
     expect(csv).toContain("Green");
   });
 
-  it("converts S1 degrees to the real 1000–1500 µs pulse", () => {
+  it("converts S1 degrees to the real 1000–2000 µs pulse", () => {
     expect(servoPulseUs(0)).toBe(1000);
-    expect(servoPulseUs(180)).toBe(1500);
-    expect(servoPulseUs(90)).toBe(1250);
-    expect(servoPulseUs(18)).toBe(Math.round(1000 + 18 * 500 / 180));
+    expect(servoPulseUs(180)).toBe(2000);
+    expect(servoPulseUs(90)).toBe(1500);
+    expect(servoPulseUs(18)).toBe(Math.round(1000 + 18 * 1000 / 180));
   });
 
   it("flags missing comments without treating the checklist as a compiler", () => {
@@ -97,7 +97,7 @@ void auto_end() {}
     expect(ok.every((i) => i.ok)).toBe(true);
   });
 
-  it("checks arcade-mix predictions and reports deadband, scale, and AUX", () => {
+  it("checks arcade-mix predictions and reports deadband, scale, and Precision", () => {
     const dead = checkMixPrediction({ left: 0, right: 0 }, 8, 4, false);
     expect(dead.bothOk).toBe(true);
     expect(dead.deadbandApplied).toBe(true);

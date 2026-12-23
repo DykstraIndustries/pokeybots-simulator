@@ -386,6 +386,17 @@ button.selected, button.active {
   overflow: hidden;
 }
 
+.sandbox-code .sandbox-status {
+  max-height: 42vh;
+  overflow: auto;
+}
+
+.code-drag-handle {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
 .sandbox-head,
 .sandbox-panel > .tabs,
 .sandbox-panel > .sandbox-toolbar {
@@ -906,6 +917,12 @@ body.is-resizing-editor * {
 
 .run-log { margin-top: 8px; }
 
+.mix-sliders {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
 .predict-box label {
   display: inline-flex;
   gap: 6px;
@@ -941,6 +958,24 @@ body.is-resizing-editor * {
 }
 
 .hidden { display: none !important; }
+
+.lesson-shell {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: #14180f;
+}
+
+@media (max-width: 920px) {
+  .sandbox-code .sandbox-status {
+    max-height: 28vh;
+  }
+  .sandbox-code .code-drag-handle {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+  }
+}
 
 @media (max-width: 1100px), (max-height: 760px) {
   .sandbox-head h1 { font-size: 1.25rem; margin-bottom: 4px; }

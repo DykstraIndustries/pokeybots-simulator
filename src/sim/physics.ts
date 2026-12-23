@@ -9,6 +9,7 @@ import {
   PLAY_LEFT,
   PLAY_RIGHT,
   PLAY_TOP,
+  IN,
   ROBOT_LENGTH,
   ROBOT_WIDTH,
   SMALL_CUBE,
@@ -20,8 +21,10 @@ import { clampGuardian } from "./defaults";
 import { mulberry32 } from "./math";
 import type {
   CubeState,
+  FieldLayout,
   GuardianConfig,
   GuardianState,
+  GuardianTuple,
   MatchPlacement,
   RobotConfig,
   TeamId,
@@ -36,7 +39,7 @@ export interface PhysicsWorld {
   world: World;
   robots: PhysicsRobot[];
   cubes: { body: Body; size: number; id: number }[];
-  guardians: { body: Body; team: TeamId; shape: GuardianConfig["shape"]; size: number }[];
+  guardians: { body: Body; team: TeamId; robotIndex: number; shape: GuardianConfig["shape"]; size: number }[];
 }
 
 interface BodyTag {
@@ -68,14 +71,18 @@ function addWalls(world: World): void {
   }
 }
 
-function scatterCubes(world: World, seed: number): PhysicsWorld["cubes"] {
+function scatterCubes(world: World, seed: number, layout: FieldLayout = "full"): PhysicsWorld["cubes"] {
   const rng = mulberry32(seed);
   const cubes: PhysicsWorld["cubes"] = [];
+  if (layout === "empty") return cubes;
   const cx = FIELD_LENGTH / 2;
-  const strips: { y: number; size: number; count: number }[] = [
-    { y: PLAY_TOP + (PLAY_BOTTOM - PLAY_TOP) * 0.375, size: SMALL_CUBE, count: 28 },
-    { y: PLAY_TOP + (PLAY_BOTTOM - PLAY_TOP) * 0.625, size: LARGE_CUBE, count: 16 },
-  ];
+  const strips: { y: number; size: number; count: number }[] = [];
+  if (layout === "full" || layout === "small") {
+    strips.push({ y: PLAY_TOP + (PLAY_BOTTOM - PLAY_TOP) * 0.375, size: SMALL_CUBE, count: 28 });
+  }
+  if (layout === "full" || layout === "large") {
+    strips.push({ y: PLAY_TOP + (PLAY_BOTTOM - PLAY_TOP) * 0.625, size: LARGE_CUBE, count: 16 });
+  }
 
   let id = 0;
   for (const strip of strips) {
@@ -114,6 +121,7 @@ function guardianArea(shape: GuardianConfig["shape"], size: number): number {
 function addGuardianBody(
   world: World,
   team: TeamId,
+  robotIndex: number,
   cfg: GuardianConfig,
   pose: { x: number; y: number; angle: number },
 ): PhysicsWorld["guardians"][number] {
@@ -142,8 +150,8 @@ function addGuardianBody(
       fixture,
     );
   }
-  body.setUserData({ kind: "guardian", team } satisfies BodyTag);
-  return { body, team, shape: cfg.shape, size };
+  body.setUserData({ kind: "guardian", team, index: robotIndex } satisfies BodyTag);
+  return { body, team, robotIndex, shape: cfg.shape, size };
 }
 
 export function startPose(index: number, team: TeamId): { x: number; y: number; angle: number } {
@@ -157,22 +165,29 @@ export function startPose(index: number, team: TeamId): { x: number; y: number; 
 
 export function createPhysicsWorld(
   robots: RobotConfig[],
-  guardians: [GuardianConfig, GuardianConfig],
+  guardians: GuardianTuple,
   placement: MatchPlacement,
   official: boolean,
   seed = 20260306,
+  layout: FieldLayout = "full",
 ): PhysicsWorld {
   const world = new World({ gravity: Vec2(0, 0) });
   addWalls(world);
-  const cubes = scatterCubes(world, seed);
-  const guardianBodies = ([0, 1] as TeamId[]).map((team) =>
-    addGuardianBody(world, team, clampGuardian(guardians[team], official), placement.guardians[team]),
+  const cubes = scatterCubes(world, seed, layout);
+  const guardianBodies = robots.map((cfg, index) =>
+    addGuardianBody(
+      world,
+      cfg.team,
+      index,
+      clampGuardian(guardians[index], official),
+      placement.guardians[index],
+    ),
   );
 
   const physRobots: PhysicsRobot[] = robots.map((cfg, index) => {
     const pose = placement.robots[index] ?? startPose(index, cfg.team);
-    const length = ROBOT_LENGTH * cfg.scale;
-    const width = ROBOT_WIDTH * cfg.scale;
+    const length = (cfg.lengthIn || ROBOT_LENGTH / IN) * IN;
+    const width = (cfg.widthIn || ROBOT_WIDTH / IN) * IN;
     const mass = Math.max(0.16, cfg.massKg);
     const body = world.createDynamicBody({
       position: Vec2(pose.x, pose.y),

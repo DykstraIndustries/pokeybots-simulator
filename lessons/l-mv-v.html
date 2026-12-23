@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Millivolts and volts</title>
+    <style>
+      body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
+      a { color: #ffe066; } .card { max-width: 820px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+      input { width: 100%; } pre { background: #14110d; color: #ffe8a3; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>Millivolts and volts</h1>
+      <p>Battery telemetry uses millivolts. 1000 mV = 1 V. A healthy pack is about 3700 mV = 3.7 V. Low-battery cut is 3300 mV = 3.3 V.</p>
+      <label>mV <input id="mv" type="range" min="3000" max="4200" step="10" value="3700" /></label>
+      <pre id="out"></pre>
+    </div>
+    <script>
+      function draw() {
+        const mv = Number(document.getElementById("mv").value);
+        document.getElementById("out").textContent = `${mv} mV = ${(mv/1000).toFixed(2)} V`;
+      }
+      document.getElementById("mv").oninput = draw; draw();
+    </script>
+  </body>
+</html>

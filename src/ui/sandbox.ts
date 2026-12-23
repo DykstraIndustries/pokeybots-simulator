@@ -78,7 +78,7 @@ const CPP_CHIP_LABELS: Record<(typeof CPP_CHIP_ORDER)[number], string> = {
 export class AutonomousSandbox {
   private root: HTMLElement;
   private host: SandboxHost;
-  private sim: Simulation;
+  private sim!: Simulation;
   private renderer: ArenaRenderer | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private session = new AutoSession();
@@ -118,6 +118,7 @@ export class AutonomousSandbox {
   private loggedThisRun = false;
   private lowBatteryNote = "";
   private robotsCfg: RobotConfig[] = [];
+  private fieldLayout: MatchSettings["fieldLayout"] = "full";
 
   constructor(root: HTMLElement, host: SandboxHost) {
     this.root = root;
@@ -131,19 +132,7 @@ export class AutonomousSandbox {
     this.labTraction = robots[0].traction;
     this.massLabOn = Boolean(host.openMassLab);
     this.runLog = loadRunLog();
-    this.sim = createSimulation({
-      robots,
-      ai: cloneAi(),
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...host.settings,
-        rulesMode: "freeplay",
-        numPlayers: 0,
-        telemetry: true,
-      },
-      sandbox: true,
-    });
-    this.sim.startSandbox();
+    this.rebuildSim();
     this.session.compile(this.source);
     this.render();
   }
@@ -240,6 +229,14 @@ export class AutonomousSandbox {
         <div id="checklist-panel" class="${this.checklistOn ? "" : "hidden"}"></div>
         <label class="checkline"><input id="masslab" type="checkbox" ${this.massLabOn ? "checked" : ""} /> Mass &amp; Traction Lab</label>
         <div id="masslab-panel" class="${this.massLabOn ? "" : "hidden"}"></div>
+        <label>Field layout
+          <select id="field-layout">
+            <option value="full">Full field</option>
+            <option value="empty">Empty field</option>
+            <option value="small">Only 10 mm cubes</option>
+            <option value="large">Only 30 mm cubes</option>
+          </select>
+        </label>
         <div class="run-log">
           <strong>Teacher / Observer Log</strong>
           <div class="sandbox-toolbar">
@@ -374,6 +371,14 @@ export class AutonomousSandbox {
     bindCsvButtons(body, "[data-copy-csv]", "[data-download-csv]", "pokeybots-teacher-observer-log.csv", () =>
       formatRunLogCsv(this.runLog),
     );
+    const layout = body.querySelector("#field-layout") as HTMLSelectElement | null;
+    if (layout) {
+      layout.value = this.fieldLayout;
+      layout.addEventListener("change", () => {
+        this.fieldLayout = layout.value as MatchSettings["fieldLayout"];
+        this.resetSim();
+      });
+    }
     this.renderChecklist();
     this.renderMassLab();
     this.renderRunLog();
@@ -515,10 +520,28 @@ export class AutonomousSandbox {
     this.pwmSamples = 0;
   }
 
+  private rebuildSim(): void {
+    this.sim = createSimulation({
+      robots: this.robotsCfg,
+      ai: cloneAi(),
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...this.host.settings,
+        rulesMode: "freeplay",
+        numPlayers: 0,
+        telemetry: true,
+        fieldLayout: this.fieldLayout,
+      },
+      sandbox: true,
+      fieldLayout: this.fieldLayout,
+    });
+    this.sim.startSandbox();
+  }
+
   private resetSim(stopSession = true): void {
     if (this.session.isRunning() && !this.loggedThisRun) this.logSandboxRun();
     if (stopSession) this.session.reset();
-    this.sim.startSandbox();
+    this.rebuildSim();
     this.trail = [];
     this.observer.reset();
     this.chart.reset();
@@ -600,19 +623,7 @@ export class AutonomousSandbox {
   private applyLabPhysics(): void {
     this.robotsCfg[0].massKg = this.labMass;
     this.robotsCfg[0].traction = this.labTraction;
-    this.sim = createSimulation({
-      robots: this.robotsCfg,
-      ai: cloneAi(),
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...this.host.settings,
-        rulesMode: "freeplay",
-        numPlayers: 0,
-        telemetry: true,
-      },
-      sandbox: true,
-    });
-    this.sim.startSandbox();
+    this.rebuildSim();
   }
 
   private startMassLab(): void {

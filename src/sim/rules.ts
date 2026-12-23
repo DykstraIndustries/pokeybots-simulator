@@ -1,5 +1,5 @@
-import { BALLOON_POINTS, BASE_POINTS } from "./constants";
-import type { BalloonState, TeamId } from "./types";
+import { BALLOON_POINTS, BASE_POINTS, COMBINED_MASS_LIMIT_G, LB } from "./constants";
+import type { BalloonState, GuardianConfig, RobotConfig, TeamId } from "./types";
 
 export interface PopAward {
   scoringTeam: TeamId;
@@ -125,3 +125,21 @@ export function matchWinner(roundWins: [number, number]): TeamId | null {
   if (roundWins[1] > roundWins[0]) return 1;
   return null;
 }
+
+export function combinedMassGrams(robot: Pick<RobotConfig, "massKg">, guardian: Pick<GuardianConfig, "massLb">): number {
+  return robot.massKg * 1000 + guardian.massLb * LB * 1000;
+}
+
+export function combinedMassLegal(
+  robot: Pick<RobotConfig, "massKg">,
+  guardian: Pick<GuardianConfig, "massLb">,
+): boolean {
+  return combinedMassGrams(robot, guardian) < COMBINED_MASS_LIMIT_G - 1e-6;
+}
+
+export const RULES_TEXT = [
+  "Each robot has a corresponding balloon guardian.",
+  "The combined weight of a robot and its guardian must be under 1 lb (453.6 g).",
+  "All robots have 2 wheels.",
+  "Popping a balloon is a chance, not a guarantee.",
+].join(" ");

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ultrasonic microseconds to centimeters and inches</title>
+    <style>
+      body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
+      a { color: #ffe066; } .card { max-width: 820px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+      input { width: 100%; } pre { background: #14110d; color: #ffe8a3; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>Ultrasonic µs → cm / in</h1>
+      <p>This is a conversion lesson only. Pokeybots AutoState still has no distance sensor. Sound travels about 343 m/s, so a round-trip echo time converts as cm ≈ µs / 58 and inches ≈ cm / 2.54.</p>
+      <label>Echo time (µs) <input id="us" type="range" min="100" max="4000" value="580" /></label>
+      <pre id="out"></pre>
+    </div>
+    <script>
+      function draw() {
+        const us = Number(document.getElementById("us").value);
+        const cm = us / 58;
+        document.getElementById("out").textContent = `${us} µs → ${cm.toFixed(1)} cm → ${(cm/2.54).toFixed(1)} in`;
+      }
+      document.getElementById("us").oninput = draw; draw();
+    </script>
+  </body>
+</html>

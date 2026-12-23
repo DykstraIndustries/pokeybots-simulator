@@ -5,6 +5,7 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>L5 Trigger-to-Servo Proportion</title>
+    <script>window.S1_PULSE_US = { park: 1000, full: 2000 };</script>
     <style>
       :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
       body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
@@ -16,7 +17,10 @@
       canvas { width: 100%; background: #3f8f3a; border-radius: 10px; }
       table { width: 100%; border-collapse: collapse; background: #14110d; color: #ffe8a3; }
       td, th { border-bottom: 1px solid #3a3228; padding: 4px 6px; }
+      textarea, pre { width: 100%; background: #14110d; color: #ffe8a3; border-radius: 8px; padding: 8px; font-family: ui-monospace, monospace; }
+      textarea { min-height: 110px; }
       input[type=range] { width: 100%; accent-color: #2f9e44; }
+      button { border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
       .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
       @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
     </style>
@@ -25,7 +29,7 @@
     <div class="wrap">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>L5 · Trigger-to-Servo Proportion <span class="badge">7.RP.A.1–2</span></h1>
-      <p>The right trigger is a potentiometer from 0 to 255. Firmware maps it with a direct proportion: arm = pot × 180 / 255. This is y = kx with k = 180/255.</p>
+      <p>The right trigger is a potentiometer from 0 to 255. Firmware maps it with a direct proportion: arm = pot × 180 / 255. Pulse width then uses the S1 endpoints 1000…2000 µs.</p>
       <div class="grid">
         <div class="card">
           <h2>Live arm preview</h2>
@@ -37,22 +41,37 @@
         <div class="card">
           <h2>Proportion table</h2>
           <table>
-            <thead><tr><th>pot</th><th>arm = pot × 180 / 255</th></tr></thead>
+            <thead><tr><th>pot</th><th>arm = pot × 180 / 255</th><th>pulse µs</th></tr></thead>
             <tbody id="tbl"></tbody>
           </table>
           <canvas id="graph" width="420" height="180" style="background:#14110d;margin-top:10px"></canvas>
         </div>
       </div>
+      <div class="card">
+        <h2>Arduino-style code</h2>
+        <p>Constrained subset: int math and return. Not a full compiler.</p>
+        <textarea id="code">int armFromPot(int pot) {
+  return pot * 180 / 255;
+}</textarea>
+        <button id="run">Run armFromPot(128)</button>
+        <pre id="codeout"></pre>
+      </div>
     </div>
     <script>
+      const PARK = (window.S1_PULSE_US && window.S1_PULSE_US.park) || 1000;
+      const FULL = (window.S1_PULSE_US && window.S1_PULSE_US.full) || 2000;
       function armFromPot(pot) { return pot * 180 / 255; }
+      function pulseUs(angle) { return Math.round(PARK + angle * (FULL - PARK) / 180); }
       const pots = [0, 51, 102, 128, 191, 255];
-      document.getElementById("tbl").innerHTML = pots.map((p) => `<tr><td>${p}</td><td>${armFromPot(p).toFixed(1)}°</td></tr>`).join("");
+      document.getElementById("tbl").innerHTML = pots.map((p) => {
+        const arm = armFromPot(p);
+        return `<tr><td>${p}</td><td>${arm.toFixed(1)}°</td><td>${pulseUs(arm)}</td></tr>`;
+      }).join("");
       function draw() {
         const pot = Number(document.getElementById("pot").value);
         const arm = armFromPot(pot);
         document.getElementById("potv").textContent = String(pot);
-        document.getElementById("eq").textContent = `arm = ${pot} × 180 / 255 = ${arm.toFixed(1)}°`;
+        document.getElementById("eq").textContent = `arm = ${pot} × 180 / 255 = ${arm.toFixed(1)}° → ${pulseUs(arm)} µs`;
         const canvas = document.getElementById("arm");
         const ctx = canvas.getContext("2d");
         ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -73,6 +92,19 @@
         gx.beginPath(); gx.arc(30 + pot/255*360, 160 - arm/180*140, 5, 0, Math.PI*2); gx.fill();
       }
       document.getElementById("pot").oninput = draw;
+      document.getElementById("run").onclick = () => {
+        try {
+          const src = document.getElementById("code").value;
+          const m = src.match(/return\s+([^;]+);/);
+          if (!m) throw new Error("Need a return line.");
+          const expr = m[1].replace(/pot/g, "128");
+          if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error("Only arithmetic is allowed in this subset.");
+          const arm = Function(`"use strict"; return (${expr});`)();
+          document.getElementById("codeout").textContent = `armFromPot(128) → ${arm}° → ${pulseUs(arm)} µs`;
+        } catch (err) {
+          document.getElementById("codeout").textContent = String(err.message || err);
+        }
+      };
       draw();
     </script>
   </body>

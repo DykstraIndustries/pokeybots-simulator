@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grams and ounces</title>
+    <style>
+      body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
+      a { color: #ffe066; } .card { max-width: 820px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+      input { width: 100%; } pre { background: #14110d; color: #ffe8a3; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>Grams and ounces</h1>
+      <p>1 oz ≈ 28.35 g. A robot plus its guardian must stay under 1 lb = 16 oz = 453.6 g.</p>
+      <label>Grams <input id="g" type="range" min="50" max="454" value="260" /></label>
+      <pre id="out"></pre>
+    </div>
+    <script>
+      function draw() {
+        const g = Number(document.getElementById("g").value);
+        document.getElementById("out").textContent = `${g} g = ${(g/28.35).toFixed(2)} oz\nUnder 453.6 g? ${g < 453.6 ? "yes" : "no"}`;
+      }
+      document.getElementById("g").oninput = draw; draw();
+    </script>
+  </body>
+</html>
