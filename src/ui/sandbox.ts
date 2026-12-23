@@ -155,6 +155,12 @@ export class AutonomousSandbox {
             <div class="scoreline"><span>Autonomous Sandbox</span>${unitBadge("Unit 5")}</div>
             <div class="chip" id="sandbox-clock">0.00 s</div>
           </div>
+          <div class="field-choices" id="field-choices">
+            <button data-layout="full"><canvas width="88" height="52" data-pic="full"></canvas><span>Full field</span></button>
+            <button data-layout="empty"><canvas width="88" height="52" data-pic="empty"></canvas><span>Empty field</span></button>
+            <button data-layout="small"><canvas width="88" height="52" data-pic="small"></canvas><span>10 mm cubes</span></button>
+            <button data-layout="large"><canvas width="88" height="52" data-pic="large"></canvas><span>30 mm cubes</span></button>
+          </div>
           <div class="arena-wrap"><canvas id="arena"></canvas></div>
         </div>
         <div class="sandbox-panel">
@@ -181,11 +187,42 @@ export class AutonomousSandbox {
         this.drawPanel();
       });
     });
+    this.bindFieldChoices();
     this.drawPanel();
     this.resize();
     this.lastTs = 0;
     this.acc = 0;
     this.loop(performance.now());
+  }
+
+  private bindFieldChoices(): void {
+    this.root.querySelectorAll<HTMLButtonElement>("[data-layout]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.dataset.layout === this.fieldLayout);
+      btn.addEventListener("click", () => {
+        this.fieldLayout = btn.dataset.layout as MatchSettings["fieldLayout"];
+        this.root.querySelectorAll<HTMLButtonElement>("[data-layout]").forEach((other) => {
+          other.classList.toggle("selected", other.dataset.layout === this.fieldLayout);
+        });
+        this.resetSim();
+      });
+    });
+    this.root.querySelectorAll<HTMLCanvasElement>("[data-pic]").forEach((canvas) => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.fillStyle = "#3f8f3a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#2f9e44";
+      ctx.fillRect(0, 0, 18, canvas.height);
+      ctx.fillStyle = "#e8590c";
+      ctx.fillRect(canvas.width - 18, 0, 18, canvas.height);
+      const kind = canvas.dataset.pic;
+      if (kind === "empty") return;
+      ctx.fillStyle = "#222";
+      const size = kind === "large" ? 8 : kind === "small" ? 4 : 6;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(24 + (i % 4) * 12, 10 + Math.floor(i / 4) * 18, size, size);
+      }
+    });
   }
 
   private drawPanel(): void {
@@ -229,14 +266,7 @@ export class AutonomousSandbox {
         <div id="checklist-panel" class="${this.checklistOn ? "" : "hidden"}"></div>
         <label class="checkline"><input id="masslab" type="checkbox" ${this.massLabOn ? "checked" : ""} /> Mass &amp; Traction Lab</label>
         <div id="masslab-panel" class="${this.massLabOn ? "" : "hidden"}"></div>
-        <label>Field layout
-          <select id="field-layout">
-            <option value="full">Full field</option>
-            <option value="empty">Empty field</option>
-            <option value="small">Only 10 mm cubes</option>
-            <option value="large">Only 30 mm cubes</option>
-          </select>
-        </label>
+        <p class="builder-hint">Pick a field picture above the arena. The field changes immediately.</p>
         <div class="run-log">
           <strong>Teacher / Observer Log</strong>
           <div class="sandbox-toolbar">
@@ -371,14 +401,6 @@ export class AutonomousSandbox {
     bindCsvButtons(body, "[data-copy-csv]", "[data-download-csv]", "pokeybots-teacher-observer-log.csv", () =>
       formatRunLogCsv(this.runLog),
     );
-    const layout = body.querySelector("#field-layout") as HTMLSelectElement | null;
-    if (layout) {
-      layout.value = this.fieldLayout;
-      layout.addEventListener("change", () => {
-        this.fieldLayout = layout.value as MatchSettings["fieldLayout"];
-        this.resetSim();
-      });
-    }
     this.renderChecklist();
     this.renderMassLab();
     this.renderRunLog();

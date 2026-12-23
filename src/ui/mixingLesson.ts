@@ -34,7 +34,10 @@ export class MixingLesson {
   private tankRight = 0;
   private motors = { left: 0, right: 0 };
   private pose = { x: 0, y: 0, angle: -Math.PI / 2 };
+  private tankPose = { x: 0, y: 0, angle: -Math.PI / 2 };
   private trail: { x: number; y: number }[] = [];
+  private tankTrail: { x: number; y: number }[] = [];
+  private tankMotors = { left: 0, right: 0 };
   private dragging = false;
   private keys = new Set<string>();
   private preset: PresetId | null = null;
@@ -64,9 +67,16 @@ export class MixingLesson {
     window.removeEventListener("keyup", this.onKeyUp);
   }
 
+  enablePredict(): void {
+    this.predictOn = true;
+    this.predictionChecked = false;
+    this.root.querySelector("[data-predict]")?.classList.add("selected");
+    this.root.querySelector("#predict-box")?.classList.remove("hidden");
+  }
+
   resize = (): void => {
-    this.fitCanvas(this.stick, 280, 280);
-    this.fitCanvas(this.preview, 420, 280);
+    this.fitCanvas(this.stick, 260, 260);
+    this.fitCanvas(this.preview, 720, 300);
   };
 
   private render(): void {
@@ -76,14 +86,32 @@ export class MixingLesson {
           <button data-back>Menu</button>
           <div>
             <h1>Stick-to-Motor Arcade Mixing ${unitBadge("Unit 2")}</h1>
-            <p>Clyde's firmware mix: left = throttle + turn, right = throttle − turn. Positive turn is a right turn. This lesson also covers the signed stick plane and what each motor does.</p>
+            <p>Each motor does one job. Left = throttle + turn. Right = throttle − turn. Precision slows both motors to 40%. Watch the floor texture to see the path.</p>
           </div>
         </div>
-        <div class="lesson-grid">
+        <div class="mix-layout">
+          <div class="lesson-card mix-field">
+            <h2>Field preview</h2>
+            <canvas id="preview" width="760" height="420"></canvas>
+            <p class="builder-hint">The checker floor makes turning easy to see. Wheel arrows show each motor. Tank compare puts both robots on the same stick.</p>
+            <div class="mix-controls">
+              <label>Deadband <strong id="deadband-v">${this.deadband}</strong>
+                <input id="deadband" type="range" min="0" max="40" value="${this.deadband}" />
+              </label>
+              <label>Turn proportion <strong id="turn-prop-v">${this.turnProportion.toFixed(2)}</strong>
+                <input id="turn-prop" type="range" min="0.2" max="1.4" step="0.05" value="${this.turnProportion}" />
+              </label>
+            </div>
+            <div class="motor-gauges">
+              <div><span>Left motor</span><meter id="ls" min="-255" max="255"></meter><strong id="lsv">0</strong></div>
+              <div><span>Right motor</span><meter id="rs" min="-255" max="255"></meter><strong id="rsv">0</strong></div>
+            </div>
+            <button data-reset-preview>Reset preview</button>
+          </div>
           <div class="lesson-card">
             <h2>Virtual joystick</h2>
-            <canvas id="stick" width="280" height="280"></canvas>
-            <p class="builder-hint">Drag the pad or use WASD. The shaded ring is the 15/255 stick deadband.</p>
+            <canvas id="stick" width="260" height="260"></canvas>
+            <p class="builder-hint">Drag the pad or use WASD. The gold ring is the stick deadband.</p>
             <div class="sandbox-toolbar">
               <button data-aux>Precision 40%</button>
               <button data-slew class="selected">Show Firmware Slew</button>
@@ -91,10 +119,7 @@ export class MixingLesson {
               <button data-chart>PWM Strip Chart</button>
               <button data-tank>Compare tank drive</button>
             </div>
-            <div class="mix-sliders">
-              <label>Deadband <input id="deadband" type="range" min="0" max="40" value="${this.deadband}" /> <span id="deadband-v">${this.deadband}</span></label>
-              <label>Turn proportion <input id="turn-prop" type="range" min="0.2" max="1.4" step="0.05" value="${this.turnProportion}" /> <span id="turn-prop-v">${this.turnProportion.toFixed(2)}</span></label>
-            </div>
+            <p class="builder-hint" id="precision-note">Precision off. Turn it on to slow the drive to 40% of full PWM.</p>
             <div id="tank-box" class="hidden">
               <label>Tank left <input id="tank-left" type="range" min="-255" max="255" value="0" /></label>
               <label>Tank right <input id="tank-right" type="range" min="-255" max="255" value="0" /></label>
@@ -118,16 +143,6 @@ export class MixingLesson {
           <div class="lesson-card">
             <h2>Live firmware math</h2>
             <pre class="math-board" id="math"></pre>
-            <div class="motor-gauges">
-              <div><span>Left motor</span><meter id="ls" min="-255" max="255"></meter><strong id="lsv">0</strong></div>
-              <div><span>Right motor</span><meter id="rs" min="-255" max="255"></meter><strong id="rsv">0</strong></div>
-            </div>
-          </div>
-          <div class="lesson-card">
-            <h2>Mini-robot preview</h2>
-            <canvas id="preview" width="420" height="280"></canvas>
-            <p class="builder-hint">Wheel arrows show left/right thrust. The trail records the mixed differential-drive path.</p>
-            <button data-reset-preview>Reset preview</button>
           </div>
         </div>
       </div>
@@ -140,6 +155,10 @@ export class MixingLesson {
       const auxBtn = this.root.querySelector("[data-aux]")!;
       auxBtn.classList.toggle("selected", this.aux);
       auxBtn.textContent = this.aux ? "Precision 40% on" : "Precision 40%";
+      const note = this.root.querySelector("#precision-note");
+      if (note) note.textContent = this.aux
+        ? "Precision on: both motors run at 40% of the mixed PWM."
+        : "Precision off. Turn it on to slow the drive to 40% of full PWM.";
     });
     this.root.querySelector("[data-slew]")!.addEventListener("click", () => {
       this.showSlew = !this.showSlew;
@@ -164,7 +183,7 @@ export class MixingLesson {
     this.root.querySelector("[data-tank]")!.addEventListener("click", () => {
       this.tankCompare = !this.tankCompare;
       this.root.querySelector("[data-tank]")!.classList.toggle("selected", this.tankCompare);
-      this.root.querySelector("#tank-box")!.classList.toggle("hidden", !this.tankCompare);
+      this.root.querySelector("#tank-box")?.classList.add("hidden");
     });
     this.root.querySelector("#deadband")!.addEventListener("input", (e) => {
       this.deadband = Number((e.target as HTMLInputElement).value);
@@ -258,8 +277,11 @@ export class MixingLesson {
 
   private resetPreview(): void {
     this.pose = { x: 0, y: 0, angle: -Math.PI / 2 };
+    this.tankPose = { x: 0, y: 0, angle: -Math.PI / 2 };
     this.trail = [];
+    this.tankTrail = [];
     this.motors = { left: 0, right: 0 };
+    this.tankMotors = { left: 0, right: 0 };
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -304,28 +326,19 @@ export class MixingLesson {
       aux: this.aux,
       turnProportion: this.turnProportion,
     });
-    if (this.tankCompare && (this.dragging || this.keys.size)) {
-      this.tankLeft = Math.round(stickToUnits(this.throttle));
-      this.tankRight = Math.round(stickToUnits(this.turn));
-    }
-    const target = this.tankCompare
-      ? { left: this.tankLeft, right: this.tankRight }
-      : { left: breakdown.left, right: breakdown.right };
+    this.tankLeft = Math.round(stickToUnits(this.throttle));
+    this.tankRight = Math.round(stickToUnits(this.turn));
+    const target = { left: breakdown.left, right: breakdown.right };
     if (this.showSlew) this.motors = slewMotors(this.motors, target, dt || SIM_DT, "firmware");
     else this.motors = { ...target };
+    const tankTarget = { left: this.tankLeft, right: this.tankRight };
+    if (this.showSlew) this.tankMotors = slewMotors(this.tankMotors, tankTarget, dt || SIM_DT, "firmware");
+    else this.tankMotors = { ...tankTarget };
 
     const left = this.motors.left / STICK_MAX;
     const right = this.motors.right / STICK_MAX;
-    const v = ((left + right) / 2) * MAX_SPEED;
-    const omega = ((left - right) / WHEELBASE) * TURN_SCALE;
-    this.pose.angle += omega * dt;
-    this.pose.x += Math.cos(this.pose.angle) * v * dt;
-    this.pose.y += Math.sin(this.pose.angle) * v * dt;
-    const last = this.trail[this.trail.length - 1];
-    if (!last || Math.hypot(this.pose.x - last.x, this.pose.y - last.y) > 0.01) {
-      this.trail.push({ x: this.pose.x, y: this.pose.y });
-      if (this.trail.length > 240) this.trail.shift();
-    }
+    this.stepPose(this.pose, this.trail, left, right, dt);
+    this.stepPose(this.tankPose, this.tankTrail, this.tankMotors.left / STICK_MAX, this.tankMotors.right / STICK_MAX, dt);
 
     this.chartTime += dt;
     this.chart.push({
@@ -334,7 +347,7 @@ export class MixingLesson {
       cmdRight: target.right,
       slewLeft: this.motors.left,
       slewRight: this.motors.right,
-      observerSpeedInPerS: Math.abs(v) / 0.0254,
+      observerSpeedInPerS: Math.abs(((left + right) / 2) * MAX_SPEED) / 0.0254,
     });
     this.drawStick();
     this.drawPreview(left, right);
@@ -449,6 +462,25 @@ export class MixingLesson {
     ctx.fillText(`deadband ${this.deadband}`, cx, cy + deadR + 16);
   }
 
+  private stepPose(
+    pose: { x: number; y: number; angle: number },
+    trail: { x: number; y: number }[],
+    left: number,
+    right: number,
+    dt: number,
+  ): void {
+    const v = ((left + right) / 2) * MAX_SPEED;
+    const omega = ((left - right) / WHEELBASE) * TURN_SCALE;
+    pose.angle += omega * dt;
+    pose.x += Math.cos(pose.angle) * v * dt;
+    pose.y += Math.sin(pose.angle) * v * dt;
+    const last = trail[trail.length - 1];
+    if (!last || Math.hypot(pose.x - last.x, pose.y - last.y) > 0.01) {
+      trail.push({ x: pose.x, y: pose.y });
+      if (trail.length > 240) trail.shift();
+    }
+  }
+
   private drawPreview(left: number, right: number): void {
     const canvas = this.preview;
     const ctx = canvas?.getContext("2d");
@@ -456,24 +488,20 @@ export class MixingLesson {
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#3a8a36";
-    ctx.fillRect(0, 0, w, h);
-    const tile = 28;
+    const tile = 36;
     for (let y = 0; y < h; y += tile) {
       for (let x = 0; x < w; x += tile) {
         const odd = ((x / tile) + (y / tile)) % 2 === 0;
-        ctx.fillStyle = odd ? "#4aa344" : "#2f7a2c";
+        ctx.fillStyle = odd ? "#62b85a" : "#2a6e28";
         ctx.fillRect(x, y, tile, tile);
       }
     }
-    ctx.fillStyle = "rgba(18, 48, 16, 0.55)";
-    for (let i = 0; i < 220; i++) {
-      const sx = (i * 47) % w;
-      const sy = (i * 29) % h;
-      ctx.fillRect(sx, sy, 2, 3);
+    ctx.fillStyle = "rgba(12, 36, 12, 0.45)";
+    for (let i = 0; i < 280; i++) {
+      ctx.fillRect((i * 53) % w, (i * 31) % h, 3, 4);
     }
-    ctx.strokeStyle = "rgba(255, 248, 220, 0.72)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(255, 248, 220, 0.85)";
+    ctx.lineWidth = 2;
     for (let x = 0; x <= w; x += tile) {
       ctx.beginPath();
       ctx.moveTo(x + 0.5, 0);
@@ -486,27 +514,63 @@ export class MixingLesson {
       ctx.lineTo(w, y + 0.5);
       ctx.stroke();
     }
+    if (this.tankCompare) {
+      this.drawRobotOn(ctx, w * 0.28, h * 0.55, this.pose, this.trail, left, right, "Arcade");
+      this.drawRobotOn(
+        ctx,
+        w * 0.72,
+        h * 0.55,
+        this.tankPose,
+        this.tankTrail,
+        this.tankMotors.left / STICK_MAX,
+        this.tankMotors.right / STICK_MAX,
+        "Tank",
+      );
+    } else {
+      this.drawRobotOn(ctx, w / 2, h / 2, this.pose, this.trail, left, right, "Arcade");
+    }
+  }
+
+  private drawRobotOn(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    pose: { x: number; y: number; angle: number },
+    trail: { x: number; y: number }[],
+    left: number,
+    right: number,
+    label: string,
+  ): void {
     ctx.save();
-    ctx.translate(w / 2, h / 2);
+    ctx.translate(cx, cy);
     ctx.strokeStyle = "rgba(255, 236, 140, 0.95)";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    this.trail.forEach((p, i) => {
-      const x = (p.x - this.pose.x) * 90;
-      const y = (p.y - this.pose.y) * 90;
+    trail.forEach((p, i) => {
+      const x = (p.x - pose.x) * 110;
+      const y = (p.y - pose.y) * 110;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
-    ctx.rotate(this.pose.angle);
+    ctx.rotate(pose.angle);
     ctx.fillStyle = "#f4f1ea";
     ctx.strokeStyle = "#1d2418";
-    ctx.lineWidth = 2;
-    ctx.fillRect(-28, -20, 56, 40);
-    ctx.strokeRect(-28, -20, 56, 40);
-    this.drawWheelArrow(ctx, -18, -28, left);
-    this.drawWheelArrow(ctx, -18, 28, right);
+    ctx.lineWidth = 3;
+    ctx.fillRect(-42, -28, 84, 56);
+    ctx.strokeRect(-42, -28, 84, 56);
+    ctx.fillStyle = "#222";
+    ctx.beginPath();
+    ctx.arc(-8, -36, 14, 0, Math.PI * 2);
+    ctx.arc(-8, 36, 14, 0, Math.PI * 2);
+    ctx.fill();
+    this.drawWheelArrow(ctx, -8, -36, left);
+    this.drawWheelArrow(ctx, -8, 36, right);
     ctx.restore();
+    ctx.fillStyle = "#fff8e8";
+    ctx.font = "18px sans-serif";
+    ctx.fillText(label, cx - 28, 28);
+    ctx.fillText(`L ${Math.round(left * 255)}  R ${Math.round(right * 255)}`, cx - 48, cy + 78);
   }
 
   private drawWheelArrow(ctx: CanvasRenderingContext2D, x: number, y: number, cmd: number): void {

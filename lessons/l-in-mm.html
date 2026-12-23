@@ -6,24 +6,58 @@
     <title>CAD clearance inches and millimeters</title>
     <style>
       body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
-      a { color: #ffe066; } .card { max-width: 820px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
-      input { width: 100%; } pre { background: #14110d; color: #ffe8a3; padding: 8px; }
+      a { color: #ffe066; } h1 { font-family: Georgia, serif; }
+      .card { max-width: 900px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+      canvas { width: 100%; background: #f3ead7; border-radius: 10px; }
+      input[type=range] { width: 100%; }
+      input[type=number] { width: 90px; }
+      button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
     </style>
   </head>
   <body>
     <div class="card">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>CAD clearance · inches and millimeters</h1>
-      <p>Onshape drawings can use either unit. 1 inch = 25.4 mm. Use this when you transfer a robot length, width, height, or wheel size from the simulator into CAD.</p>
-      <label>Inches <input id="inch" type="range" min="1" max="10" step="0.05" value="7.25" /></label>
-      <pre id="out"></pre>
+      <p>Drag the robot length on the drawing. 1 inch = 25.4 mm. Use this when you copy a simulator size into CAD.</p>
+      <canvas id="view" width="820" height="220"></canvas>
+      <p id="out"></p>
+      <h2>Practice</h2>
+      <p>A robot is 7.25 in long. How many millimeters is that?</p>
+      <input id="guess" type="number" step="0.1" />
+      <button id="check">Check</button>
+      <p id="result"></p>
     </div>
     <script>
+      let inches = 7.25;
+      const canvas = document.getElementById("view");
       function draw() {
-        const inch = Number(document.getElementById("inch").value);
-        document.getElementById("out").textContent = `${inch.toFixed(2)} in × 25.4 = ${(inch*25.4).toFixed(1)} mm`;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#f3ead7"; ctx.fillRect(0,0,canvas.width,canvas.height);
+        const px = 40 + inches * 70;
+        ctx.fillStyle = "#4dabf7"; ctx.fillRect(40, 70, px - 40, 70);
+        ctx.strokeStyle = "#1d2418"; ctx.strokeRect(40, 70, px - 40, 70);
+        ctx.fillStyle = "#1d2418"; ctx.font = "18px sans-serif";
+        ctx.fillText(`${inches.toFixed(2)} in`, 40, 50);
+        ctx.fillText(`${(inches * 25.4).toFixed(1)} mm`, 40, 180);
+        ctx.fillText("Drag the right edge", 40, 160);
+        document.getElementById("out").textContent = `${inches.toFixed(2)} in × 25.4 = ${(inches * 25.4).toFixed(1)} mm`;
       }
-      document.getElementById("inch").oninput = draw; draw();
+      canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
+      canvas.addEventListener("pointermove", (e) => {
+        if (!e.buttons) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+        inches = Math.max(1, Math.min(10, (x - 40) / 70));
+        draw();
+      });
+      document.getElementById("check").onclick = () => {
+        const guess = Number(document.getElementById("guess").value);
+        document.getElementById("result").innerHTML = Math.abs(guess - 184.2) < 0.15
+          ? `<span class="ok">Correct: 7.25 × 25.4 = ${(7.25 * 25.4).toFixed(1)} mm</span>`
+          : '<span class="bad">Not yet. Multiply 7.25 by 25.4.</span>';
+      };
+      draw();
     </script>
   </body>
 </html>

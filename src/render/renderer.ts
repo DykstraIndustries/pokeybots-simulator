@@ -364,6 +364,7 @@ export class ArenaRenderer {
         wheelDiameterIn: cfg.wheelDiameterIn,
         heightIn: cfg.heightIn,
         lastPopChance: 0,
+        lastPopReason: "",
       };
       this.drawRobot(fake);
       if (selected?.kind === "robot" && selected.index === index) {
@@ -481,10 +482,15 @@ export class ArenaRenderer {
       ctx.stroke();
       ctx.fillStyle = robot.team === 0 ? "#2f9e44" : "#e8590c";
       ctx.fillRect(-robot.length / 2, -robot.width / 2, 0.018, robot.width);
-      ctx.fillStyle = "#222";
-      const wheel = Math.max(0.018, (robot.wheelDiameterIn || 2.5) * 0.0254 * 0.42);
-      ctx.fillRect(-wheel, -robot.width / 2 - 0.012, wheel * 2, 0.02);
-      ctx.fillRect(-wheel, robot.width / 2 - 0.008, wheel * 2, 0.02);
+      ctx.fillStyle = "#1a1a1a";
+      const wheel = Math.max(0.022, (robot.wheelDiameterIn || 2.5) * 0.0254 * 0.55);
+      ctx.beginPath();
+      ctx.arc(-robot.length * 0.08, -robot.width / 2 - wheel * 0.15, wheel, 0, Math.PI * 2);
+      ctx.arc(-robot.length * 0.08, robot.width / 2 + wheel * 0.15, wheel, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f4f1ea";
+      ctx.lineWidth = 0.004;
+      ctx.stroke();
       ctx.fillStyle = robot.disabled ? "#ddd" : "#111";
       ctx.font = "0.045px sans-serif";
       ctx.textAlign = "center";
@@ -494,11 +500,16 @@ export class ArenaRenderer {
 
       this.drawRigidArm(robot, pose);
     });
-    if (robot.snagged) {
-      this.drawScreenLabel("SNAGGED", robot.x, robot.y - robot.width * 0.95 - robot.index * 0.02, "#ffe066");
-    }
-    if (robot.armBlocked) {
-      this.drawScreenLabel("BLOCKED", pose.tipX, pose.tipY - 0.05 - robot.index * 0.018, "#ffa8a8");
+    if (robot.lastPopChance > 0 || robot.lastPopReason) {
+      const why =
+        robot.lastPopReason === "needs-brace"
+          ? "needs brace"
+          : robot.lastPopReason === "poke-center"
+            ? `poke ${Math.round(robot.lastPopChance * 100)}%`
+            : robot.lastPopChance > 0
+              ? `pop ${Math.round(robot.lastPopChance * 100)}%`
+              : "";
+      if (why) this.drawScreenLabel(why, robot.x, robot.y + robot.width * 0.85 + robot.index * 0.012, "#fff3bf");
     }
   }
 

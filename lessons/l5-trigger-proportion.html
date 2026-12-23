@@ -2,7 +2,6 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>L5 Trigger-to-Servo Proportion</title>
     <script>window.S1_PULSE_US = { park: 1000, full: 2000 };</script>
@@ -10,7 +9,7 @@
       :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
       body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
       a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
-      p, label { color: #d8ccb4; }
+      p, label, li { color: #d8ccb4; }
       .wrap { max-width: 1100px; margin: 0 auto; }
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
       .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; }
@@ -18,10 +17,11 @@
       table { width: 100%; border-collapse: collapse; background: #14110d; color: #ffe8a3; }
       td, th { border-bottom: 1px solid #3a3228; padding: 4px 6px; }
       textarea, pre { width: 100%; background: #14110d; color: #ffe8a3; border-radius: 8px; padding: 8px; font-family: ui-monospace, monospace; }
-      textarea { min-height: 110px; }
+      textarea { min-height: 200px; font-size: 15px; }
       input[type=range] { width: 100%; accent-color: #2f9e44; }
-      button { border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
       .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
+      .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
       @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
     </style>
   </head>
@@ -29,7 +29,7 @@
     <div class="wrap">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>L5 · Trigger-to-Servo Proportion <span class="badge">7.RP.A.1–2</span></h1>
-      <p>The right trigger is a potentiometer from 0 to 255. Firmware maps it with a direct proportion: arm = pot × 180 / 255. Pulse width then uses the S1 endpoints 1000…2000 µs.</p>
+      <p>The trigger pot goes from 0 to 255. Firmware maps it with a direct proportion: arm = pot × 180 / 255. Then the pulse uses 1000…2000 µs.</p>
       <div class="grid">
         <div class="card">
           <h2>Live arm preview</h2>
@@ -39,68 +39,80 @@
           <p id="eq"></p>
         </div>
         <div class="card">
-          <h2>Proportion table</h2>
+          <h2>Classroom task</h2>
+          <ol>
+            <li>pot 0 should park the arm at 0°.</li>
+            <li>pot 255 should poke to 180°.</li>
+            <li>Write <code>armFromPot(pot)</code> and run it. The picture follows your code.</li>
+          </ol>
+          <textarea id="code">int armFromPot(int pot) {
+  return 0;
+}</textarea>
+          <button id="run">Run my code on the arm</button>
+          <button id="check">Check 0, 128, 255</button>
+          <pre id="codeout"></pre>
           <table>
             <thead><tr><th>pot</th><th>arm = pot × 180 / 255</th><th>pulse µs</th></tr></thead>
             <tbody id="tbl"></tbody>
           </table>
-          <canvas id="graph" width="420" height="180" style="background:#14110d;margin-top:10px"></canvas>
         </div>
-      </div>
-      <div class="card">
-        <h2>Arduino-style code</h2>
-        <p>Constrained subset: int math and return. Not a full compiler.</p>
-        <textarea id="code">int armFromPot(int pot) {
-  return pot * 180 / 255;
-}</textarea>
-        <button id="run">Run armFromPot(128)</button>
-        <pre id="codeout"></pre>
       </div>
     </div>
     <script>
       const PARK = (window.S1_PULSE_US && window.S1_PULSE_US.park) || 1000;
       const FULL = (window.S1_PULSE_US && window.S1_PULSE_US.full) || 2000;
-      function armFromPot(pot) { return pot * 180 / 255; }
+      function expected(pot) { return pot * 180 / 255; }
       function pulseUs(angle) { return Math.round(PARK + angle * (FULL - PARK) / 180); }
+      function runSubset(src, pot) {
+        const m = src.match(/return\s+([^;]+);/);
+        if (!m) throw new Error("Need a return line.");
+        const expr = m[1].replace(/pot/g, String(pot));
+        if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error("Only arithmetic is allowed in this subset.");
+        return Function(`"use strict"; return (${expr});`)();
+      }
       const pots = [0, 51, 102, 128, 191, 255];
       document.getElementById("tbl").innerHTML = pots.map((p) => {
-        const arm = armFromPot(p);
+        const arm = expected(p);
         return `<tr><td>${p}</td><td>${arm.toFixed(1)}°</td><td>${pulseUs(arm)}</td></tr>`;
       }).join("");
-      function draw() {
+      function draw(armAngle) {
         const pot = Number(document.getElementById("pot").value);
-        const arm = armFromPot(pot);
+        const arm = armAngle == null ? expected(pot) : armAngle;
         document.getElementById("potv").textContent = String(pot);
-        document.getElementById("eq").textContent = `arm = ${pot} × 180 / 255 = ${arm.toFixed(1)}° → ${pulseUs(arm)} µs`;
+        document.getElementById("eq").textContent = `arm = ${arm.toFixed(1)}° → ${pulseUs(arm)} µs`;
         const canvas = document.getElementById("arm");
         const ctx = canvas.getContext("2d");
-        ctx.clearRect(0,0,canvas.width,canvas.height);
         ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,canvas.width,canvas.height);
         ctx.save(); ctx.translate(120, 140);
         ctx.fillStyle = "#f4f1ea"; ctx.fillRect(-50,-28,100,56);
-        ctx.fillStyle = "#3b3b3b"; ctx.beginPath(); ctx.arc(50,0,8,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#222";
+        ctx.beginPath(); ctx.arc(-8,-36,12,0,Math.PI*2); ctx.arc(-8,36,12,0,Math.PI*2); ctx.fill();
         const rad = (-90 + arm) * Math.PI / 180;
         ctx.strokeStyle = "#222"; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(50,0); ctx.lineTo(50+Math.cos(rad)*90, Math.sin(rad)*90); ctx.stroke();
         ctx.restore();
-        const g = document.getElementById("graph");
-        const gx = g.getContext("2d");
-        gx.clearRect(0,0,g.width,g.height); gx.fillStyle = "#14110d"; gx.fillRect(0,0,g.width,g.height);
-        gx.strokeStyle = "#ffe066"; gx.beginPath();
-        gx.moveTo(30, 160); gx.lineTo(30 + 255/255*360, 160 - 180/180*140); gx.stroke();
-        gx.fillStyle = "#2f9e44";
-        gx.beginPath(); gx.arc(30 + pot/255*360, 160 - arm/180*140, 5, 0, Math.PI*2); gx.fill();
       }
-      document.getElementById("pot").oninput = draw;
+      document.getElementById("pot").oninput = () => draw();
       document.getElementById("run").onclick = () => {
         try {
+          const pot = Number(document.getElementById("pot").value);
+          const arm = runSubset(document.getElementById("code").value, pot);
+          draw(arm);
+          document.getElementById("codeout").textContent = `armFromPot(${pot}) → ${arm}°. The arm picture used your result.`;
+        } catch (err) {
+          document.getElementById("codeout").textContent = String(err.message || err);
+        }
+      };
+      document.getElementById("check").onclick = () => {
+        try {
           const src = document.getElementById("code").value;
-          const m = src.match(/return\s+([^;]+);/);
-          if (!m) throw new Error("Need a return line.");
-          const expr = m[1].replace(/pot/g, "128");
-          if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error("Only arithmetic is allowed in this subset.");
-          const arm = Function(`"use strict"; return (${expr});`)();
-          document.getElementById("codeout").textContent = `armFromPot(128) → ${arm}° → ${pulseUs(arm)} µs`;
+          const rows = [0, 128, 255].map((pot) => {
+            const got = runSubset(src, pot);
+            const want = expected(pot);
+            return `pot ${pot}  you ${Number(got).toFixed(1)}  target ${want.toFixed(1)}  ${Math.abs(got - want) < 0.6 ? "ok" : "try again"}`;
+          });
+          const ok = [0, 128, 255].every((pot) => Math.abs(runSubset(src, pot) - expected(pot)) < 0.6);
+          document.getElementById("codeout").innerHTML = (ok ? '<span class="ok">Task complete.</span>\n' : '<span class="bad">Not yet.</span>\n') + rows.join("\n");
         } catch (err) {
           document.getElementById("codeout").textContent = String(err.message || err);
         }

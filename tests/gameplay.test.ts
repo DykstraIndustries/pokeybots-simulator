@@ -37,6 +37,7 @@ function fakeRobot(partial: Partial<RobotState> & Pick<RobotState, "index" | "x"
         wheelDiameterIn: 2.5,
         heightIn: 3.5,
         lastPopChance: 0,
+        lastPopReason: "",
     balloonsRemaining: 3,
     disabled: false,
     weapon: "needle",

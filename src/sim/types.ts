@@ -205,6 +205,7 @@ export interface RobotState {
   wheelDiameterIn: number;
   heightIn: number;
   lastPopChance: number;
+  lastPopReason: string;
 }
 
 export interface ScoreEvent {
