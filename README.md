@@ -29,7 +29,7 @@ npm run package
 
 - Real-scale 8 ft × 4 ft turf arena with inelastic 2×4 walls
 - Green and Orange opponent zones, obstacle cubes, guardians, and balloons
-- Pre-match placement, firmware arcade drive, AUX 40% precision, and motor slew
+- Pre-match placement, firmware arcade drive, Precision 40% mode, and motor slew
 - 0–4 local players, keyboard + Gamepad API, AI fill-in
 - **3-ft Qualification / Functionality Test**: drive 3 ft, pop the target balloon, turn around, and return across the start line
 - **Arcade Mixing Lesson**: virtual joystick, deadband ring, live `left = throttle + turn` math, slew gauges, and a mini-robot preview
@@ -39,16 +39,18 @@ npm run package
 
 Referee / ref-mode is intentionally out of scope.
 
+Firmware lives in `firmware/`. The WebSerial flasher lives in `flasher/` and is published at `/flasher/` when that folder is present. The simulator does not model radio CONTROL or telemetry packets, so desk-practice flags `CF_DESK` (0x40) and `TF_DESK` (0x80) stay in firmware. Protocol version stays 2 and packet sizes stay unchanged.
+
 ## Controls
 
-| Player | Drive | Arm | AUX |
+| Player | Drive | Arm | Precision |
 |---|---|---|---|
 | 1 | WASD | Space | Left Shift |
 | 2 | Arrows | Right Ctrl or Enter | Right Shift |
 | 3 | IJKL | O | U |
 | 4 | Numpad 8456 | Numpad 0 | Numpad . |
 
-USB/Bluetooth gamepads: left stick arcade drive, right trigger arm, LB/RB AUX.
+USB/Bluetooth gamepads: left stick arcade drive, right trigger arm, LB/RB Precision.
 
 ## Real-robot `autonomous.cpp`
 
@@ -60,7 +62,9 @@ AutoCommand auto_loop(const AutoState &s);
 void auto_end();
 ```
 
-`AutoState` provides `now_ms`, `since_ms`, `vbat_mv`, and `batt`. `AutoCommand` returns tank `left` / `right` as `int16_t` PWM (−255…255), servo S1 `arm` as `uint8_t` degrees (0 = park / 1000 µs, 180 = full poke / 1500 µs), and `park_arm`. Copy or download `autonomous.cpp` from the sandbox and drop it into the Arduino sketch.
+`AutoState` provides `now_ms`, `since_ms`, `vbat_mv`, and `batt`. `AutoCommand` returns tank `left` / `right` as `int16_t` PWM (−255…255), servo S1 `arm` as `uint8_t` degrees (0 = park / 1000 µs, 180 = full poke / 2000 µs), and `park_arm`. S2 and S3 use the same 1000…2000 µs endpoints. Copy or download `autonomous.cpp` from the sandbox and drop it into the Arduino sketch.
+
+Each robot has a corresponding guardian. Combined robot + guardian weight must stay under 1 lb (453.6 g). All robots have 2 wheels. Balloon pops are a chance, not a guarantee.
 
 The real robot has no position or distance sensors. Routines time themselves with `s.since_ms`. `auto_loop` runs every 10 ms; do not use `delay()`.
 

@@ -6,6 +6,11 @@ export type RulesMode = "official" | "freeplay";
 export type GuardianShape = "wedge" | "bar" | "corner" | "disc";
 export type ClearanceBand = "low" | "medium" | "high";
 export type CubeInteraction = "plow" | "snag" | "rollover" | "drag";
+export type BalloonMount = "rear" | "left" | "right" | "top";
+export type BalloonAttach = "string" | "clip" | "tape";
+export type FieldLayout = "full" | "empty" | "small" | "large";
+export type GuardianTuple = [GuardianConfig, GuardianConfig, GuardianConfig, GuardianConfig];
+export type GuardianPoseTuple = [Pose2, Pose2, Pose2, Pose2];
 /** 0–3 for a human player, null for AI, or "auto" for autonomous.cpp. */
 export type ControllerId = number | null | "auto";
 
@@ -64,6 +69,14 @@ export interface RobotConfig {
   traction: number;
   /** Drive torque / pushing power, roughly 0.5–1.5. */
   torque: number;
+  lengthIn: number;
+  widthIn: number;
+  wheelDiameterIn: number;
+  heightIn: number;
+  /** −1 rear-heavy … +1 nose-heavy. Tilting changes grip and speed. */
+  comForeAft: number;
+  balloonMount: BalloonMount;
+  balloonAttach: BalloonAttach;
 }
 
 export interface GuardianConfig {
@@ -81,7 +94,7 @@ export interface Pose2 {
 
 export interface MatchPlacement {
   robots: Pose2[];
-  guardians: [Pose2, Pose2];
+  guardians: GuardianPoseTuple;
 }
 
 export interface AiConfig {
@@ -110,10 +123,14 @@ export interface MatchSettings {
   telemetry: boolean;
   muted: boolean;
   numPlayers: number;
-  guardians: [GuardianConfig, GuardianConfig];
+  /** One guardian per robot, same index. */
+  guardians: GuardianTuple;
   /** Simulated match energy model. Off by default. */
   batteryDrain: boolean;
   teacherMeasurements: boolean;
+  /** 0 hard … 1 easy. Default is the center of the range. */
+  popEase: number;
+  fieldLayout: FieldLayout;
 }
 
 export interface BalloonState {
@@ -183,6 +200,12 @@ export interface RobotState {
   armTipX: number;
   armTipY: number;
   armAngle: number;
+  lengthIn: number;
+  widthIn: number;
+  wheelDiameterIn: number;
+  heightIn: number;
+  lastPopChance: number;
+  lastPopReason: string;
 }
 
 export interface ScoreEvent {

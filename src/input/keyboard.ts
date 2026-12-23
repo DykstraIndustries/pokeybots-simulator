@@ -19,7 +19,7 @@ export const KEY_SCHEMES: KeyScheme[] = [
     right: "KeyD",
     fire: ["Space"],
     aux: ["ShiftLeft"],
-    label: "P1: WASD + Space + Left Shift (AUX)",
+    label: "P1: WASD + Space + Left Shift (Precision)",
   },
   {
     up: "ArrowUp",
@@ -28,7 +28,7 @@ export const KEY_SCHEMES: KeyScheme[] = [
     right: "ArrowRight",
     fire: ["ControlRight", "Enter"],
     aux: ["ShiftRight"],
-    label: "P2: Arrows + Right Ctrl/Enter + Right Shift (AUX)",
+    label: "P2: Arrows + Right Ctrl/Enter + Right Shift (Precision)",
   },
   {
     up: "KeyI",
@@ -37,7 +37,7 @@ export const KEY_SCHEMES: KeyScheme[] = [
     right: "KeyL",
     fire: ["KeyO"],
     aux: ["KeyU"],
-    label: "P3: IJKL + O + U (AUX)",
+    label: "P3: IJKL + O + U (Precision)",
   },
   {
     up: "Numpad8",
@@ -46,7 +46,7 @@ export const KEY_SCHEMES: KeyScheme[] = [
     right: "Numpad6",
     fire: ["Numpad0"],
     aux: ["NumpadDecimal", "NumpadEnter"],
-    label: "P4: Numpad 8456 + 0 + . (AUX)",
+    label: "P4: Numpad 8456 + 0 + . (Precision)",
   },
 ];
 

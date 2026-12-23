@@ -152,8 +152,8 @@ describe("autonomous C++ runner", () => {
     const poking = loopOnce(source, 80);
     expect(poking.park_arm).toBe(false);
     expect(poking.arm).toBe(180);
-    expect(servoTargetFromArmUnits(poking.arm, poking.park_arm)).toBe(1500);
-    expect(servoTargetFromArmUnits(90, false)).toBe(1250);
+    expect(servoTargetFromArmUnits(poking.arm, poking.park_arm)).toBe(2000);
+    expect(servoTargetFromArmUnits(90, false)).toBe(1500);
   });
 
   it("forces a safety stop on BS_CUT even if the routine commands drive", () => {

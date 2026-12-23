@@ -9,7 +9,7 @@ import {
 import { SAFE_PLACEHOLDER_CPP } from "../auto/templates";
 import type { AiConfig, MatchSettings, RobotConfig } from "../sim/types";
 
-const KEY = "pokeybots-sim-v1";
+const KEY = "pokeybots-sim-v7";
 
 export interface SavedSetup {
   robots: RobotConfig[];
@@ -43,6 +43,8 @@ export function loadSetup(): SavedSetup {
       ...parsed.settings,
       batteryDrain: Boolean(parsed.settings?.batteryDrain),
       teacherMeasurements: Boolean(parsed.settings?.teacherMeasurements),
+      popEase: typeof parsed.settings?.popEase === "number" ? parsed.settings.popEase : DEFAULT_SETTINGS.popEase,
+      fieldLayout: parsed.settings?.fieldLayout ?? DEFAULT_SETTINGS.fieldLayout,
       guardians: cloneGuardians(parsed.settings?.guardians ?? DEFAULT_SETTINGS.guardians),
     };
     const autoSource =

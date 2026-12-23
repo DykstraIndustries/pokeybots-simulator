@@ -2,7 +2,6 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>L3 Stick Calibration Line</title>
     <style>
@@ -24,11 +23,13 @@
     <div class="wrap">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>L3 · Stick Calibration Line <span class="badge">8.F.A.1–3 · 8.F.B.4–5</span></h1>
-      <p>The ESP32-C3 stick ADC is a piecewise-linear map: 250 mV → −255, 1650 mV → 0, 2450 mV → 255. The ADC clips near 2.5 V (2500 mV). A deadband makes a flat spot around center, and PWM is clamped to −255…255.</p>
+      <p>The stick ADC maps 250 mV → −255, 1650 mV → 0, 2450 mV → 255. Below the motor start threshold the wheel stays still. Just above it, the wheel starts a slow crawl.</p>
       <div class="grid">
         <div class="card">
           <h2>mV → PWM graph</h2>
-          <canvas id="graph" width="640" height="360"></canvas>
+          <canvas id="graph" width="640" height="280"></canvas>
+          <h2>Wheel around the threshold</h2>
+          <canvas id="wheel" width="640" height="220"></canvas>
         </div>
         <div class="card">
           <h2>Controls</h2>
@@ -41,6 +42,8 @@
       </div>
     </div>
     <script>
+      const MOTOR_DEADBAND = 10;
+      const MIN_DUTY = 0.18;
       function adcToPwm(mv, deadband) {
         const clipped = Math.min(mv, 2500);
         let pwm;
@@ -50,42 +53,59 @@
         if (Math.abs(pwm) < deadband) pwm = 0;
         return { pwm, clipped, clip: mv > 2500 };
       }
-      const graph = document.getElementById("graph");
-      const ctx = graph.getContext("2d");
+      function motorSpeed(pwm) {
+        if (Math.abs(pwm) < MOTOR_DEADBAND) return 0;
+        const mag = Math.abs(pwm) / 255;
+        return Math.sign(pwm) * (MIN_DUTY + (1 - MIN_DUTY) * mag);
+      }
+      let spin = 0;
       function draw() {
         const mv = Number(document.getElementById("mv").value);
         const db = Number(document.getElementById("db").value);
         document.getElementById("mvv").textContent = String(mv);
         document.getElementById("dbv").textContent = String(db);
+        const graph = document.getElementById("graph");
+        const ctx = graph.getContext("2d");
         const w = graph.width, h = graph.height;
-        const xOf = (v) => 40 + (v / 2800) * (w - 60);
-        const yOf = (p) => h/2 - (p / 255) * (h/2 - 24);
+        const xOf = (v) => 48 + (v / 2800) * (w - 70);
+        const yOf = (p) => h/2 - (p / 255) * (h/2 - 28);
         ctx.clearRect(0,0,w,h); ctx.fillStyle = "#14110d"; ctx.fillRect(0,0,w,h);
-        ctx.strokeStyle = "#3a3228"; ctx.beginPath(); ctx.moveTo(40, h/2); ctx.lineTo(w-16, h/2); ctx.stroke();
+        ctx.strokeStyle = "#8a6232"; ctx.beginPath();
+        ctx.moveTo(48, 16); ctx.lineTo(48, h-24); ctx.lineTo(w-16, h-24); ctx.stroke();
+        ctx.fillStyle = "#d8ccb4"; ctx.font = "13px sans-serif";
+        ctx.fillText("PWM", 8, 20); ctx.fillText("mV", w-36, h-8);
+        ctx.fillText("250", xOf(250)-8, h-8); ctx.fillText("1650", xOf(1650)-12, h-8); ctx.fillText("2450", xOf(2450)-12, h-8);
+        ctx.fillText("0", 28, h/2); ctx.fillText("255", 16, 28); ctx.fillText("-255", 8, h-28);
         ctx.strokeStyle = "#ffe066"; ctx.beginPath();
         for (let v = 0; v <= 2800; v += 8) {
           const y = yOf(adcToPwm(v, db).pwm);
           if (v === 0) ctx.moveTo(xOf(v), y); else ctx.lineTo(xOf(v), y);
         }
         ctx.stroke();
-        ctx.fillStyle = "#d8ccb4"; ctx.font = "12px sans-serif";
-        [250,1650,2450,2500].forEach((mark) => {
-          ctx.fillText(String(mark), xOf(mark)-10, h-8);
-          ctx.strokeStyle = "rgba(255,255,255,.15)";
-          ctx.beginPath(); ctx.moveTo(xOf(mark), 16); ctx.lineTo(xOf(mark), h-20); ctx.stroke();
-        });
         const sample = adcToPwm(mv, db);
         ctx.fillStyle = "#2f9e44";
         ctx.beginPath(); ctx.arc(xOf(mv), yOf(sample.pwm), 6, 0, Math.PI*2); ctx.fill();
+        const spd = motorSpeed(sample.pwm);
+        spin += spd * 0.25;
+        const wheel = document.getElementById("wheel");
+        const wctx = wheel.getContext("2d");
+        wctx.fillStyle = "#3f8f3a"; wctx.fillRect(0,0,wheel.width,wheel.height);
+        wctx.fillStyle = "#222";
+        wctx.beginPath(); wctx.arc(160, 110, 64, 0, Math.PI*2); wctx.fill();
+        wctx.strokeStyle = "#ffe066"; wctx.lineWidth = 5;
+        wctx.beginPath(); wctx.moveTo(160, 110); wctx.lineTo(160 + Math.cos(spin)*50, 110 + Math.sin(spin)*50); wctx.stroke();
+        wctx.fillStyle = "#fff8e8"; wctx.font = "20px sans-serif";
+        wctx.fillText(spd === 0 ? "Wheel still" : `Wheel speed ${(Math.abs(spd)*100).toFixed(0)}%`, 260, 90);
+        wctx.fillText(`PWM ${Math.round(sample.pwm)}`, 260, 124);
         document.getElementById("out").textContent = [
           `ADC ${mv} mV${sample.clip ? "  (clipped to 2500 mV)" : ""}`,
           `PWM ${Math.round(sample.pwm)}`,
-          `Deadband flat spot: |PWM| < ${db} becomes 0`,
-          `Clamp keeps the result inside −255…255`,
+          spd === 0 ? "Below the start threshold the wheel stays still." : `Above the threshold the wheel crawls, then speeds up. Speed ${(spd*100).toFixed(0)}%.`,
         ].join("\n");
+        requestAnimationFrame(draw);
       }
-      document.getElementById("mv").oninput = draw;
-      document.getElementById("db").oninput = draw;
+      document.getElementById("mv").oninput = () => {};
+      document.getElementById("db").oninput = () => {};
       draw();
     </script>
   </body>

@@ -78,7 +78,7 @@ const CPP_CHIP_LABELS: Record<(typeof CPP_CHIP_ORDER)[number], string> = {
 export class AutonomousSandbox {
   private root: HTMLElement;
   private host: SandboxHost;
-  private sim: Simulation;
+  private sim!: Simulation;
   private renderer: ArenaRenderer | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private session = new AutoSession();
@@ -118,6 +118,7 @@ export class AutonomousSandbox {
   private loggedThisRun = false;
   private lowBatteryNote = "";
   private robotsCfg: RobotConfig[] = [];
+  private fieldLayout: MatchSettings["fieldLayout"] = "full";
 
   constructor(root: HTMLElement, host: SandboxHost) {
     this.root = root;
@@ -131,19 +132,7 @@ export class AutonomousSandbox {
     this.labTraction = robots[0].traction;
     this.massLabOn = Boolean(host.openMassLab);
     this.runLog = loadRunLog();
-    this.sim = createSimulation({
-      robots,
-      ai: cloneAi(),
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...host.settings,
-        rulesMode: "freeplay",
-        numPlayers: 0,
-        telemetry: true,
-      },
-      sandbox: true,
-    });
-    this.sim.startSandbox();
+    this.rebuildSim();
     this.session.compile(this.source);
     this.render();
   }
@@ -165,6 +154,12 @@ export class AutonomousSandbox {
             <button data-back>Menu</button>
             <div class="scoreline"><span>Autonomous Sandbox</span>${unitBadge("Unit 5")}</div>
             <div class="chip" id="sandbox-clock">0.00 s</div>
+          </div>
+          <div class="field-choices" id="field-choices">
+            <button data-layout="full"><canvas width="88" height="52" data-pic="full"></canvas><span>Full field</span></button>
+            <button data-layout="empty"><canvas width="88" height="52" data-pic="empty"></canvas><span>Empty field</span></button>
+            <button data-layout="small"><canvas width="88" height="52" data-pic="small"></canvas><span>10 mm cubes</span></button>
+            <button data-layout="large"><canvas width="88" height="52" data-pic="large"></canvas><span>30 mm cubes</span></button>
           </div>
           <div class="arena-wrap"><canvas id="arena"></canvas></div>
         </div>
@@ -192,11 +187,42 @@ export class AutonomousSandbox {
         this.drawPanel();
       });
     });
+    this.bindFieldChoices();
     this.drawPanel();
     this.resize();
     this.lastTs = 0;
     this.acc = 0;
     this.loop(performance.now());
+  }
+
+  private bindFieldChoices(): void {
+    this.root.querySelectorAll<HTMLButtonElement>("[data-layout]").forEach((btn) => {
+      btn.classList.toggle("selected", btn.dataset.layout === this.fieldLayout);
+      btn.addEventListener("click", () => {
+        this.fieldLayout = btn.dataset.layout as MatchSettings["fieldLayout"];
+        this.root.querySelectorAll<HTMLButtonElement>("[data-layout]").forEach((other) => {
+          other.classList.toggle("selected", other.dataset.layout === this.fieldLayout);
+        });
+        this.resetSim();
+      });
+    });
+    this.root.querySelectorAll<HTMLCanvasElement>("[data-pic]").forEach((canvas) => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.fillStyle = "#3f8f3a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#2f9e44";
+      ctx.fillRect(0, 0, 18, canvas.height);
+      ctx.fillStyle = "#e8590c";
+      ctx.fillRect(canvas.width - 18, 0, 18, canvas.height);
+      const kind = canvas.dataset.pic;
+      if (kind === "empty") return;
+      ctx.fillStyle = "#222";
+      const size = kind === "large" ? 8 : kind === "small" ? 4 : 6;
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(24 + (i % 4) * 12, 10 + Math.floor(i / 4) * 18, size, size);
+      }
+    });
   }
 
   private drawPanel(): void {
@@ -240,6 +266,7 @@ export class AutonomousSandbox {
         <div id="checklist-panel" class="${this.checklistOn ? "" : "hidden"}"></div>
         <label class="checkline"><input id="masslab" type="checkbox" ${this.massLabOn ? "checked" : ""} /> Mass &amp; Traction Lab</label>
         <div id="masslab-panel" class="${this.massLabOn ? "" : "hidden"}"></div>
+        <p class="builder-hint">Pick a field picture above the arena. The field changes immediately.</p>
         <div class="run-log">
           <strong>Teacher / Observer Log</strong>
           <div class="sandbox-toolbar">
@@ -515,10 +542,28 @@ export class AutonomousSandbox {
     this.pwmSamples = 0;
   }
 
+  private rebuildSim(): void {
+    this.sim = createSimulation({
+      robots: this.robotsCfg,
+      ai: cloneAi(),
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...this.host.settings,
+        rulesMode: "freeplay",
+        numPlayers: 0,
+        telemetry: true,
+        fieldLayout: this.fieldLayout,
+      },
+      sandbox: true,
+      fieldLayout: this.fieldLayout,
+    });
+    this.sim.startSandbox();
+  }
+
   private resetSim(stopSession = true): void {
     if (this.session.isRunning() && !this.loggedThisRun) this.logSandboxRun();
     if (stopSession) this.session.reset();
-    this.sim.startSandbox();
+    this.rebuildSim();
     this.trail = [];
     this.observer.reset();
     this.chart.reset();
@@ -600,19 +645,7 @@ export class AutonomousSandbox {
   private applyLabPhysics(): void {
     this.robotsCfg[0].massKg = this.labMass;
     this.robotsCfg[0].traction = this.labTraction;
-    this.sim = createSimulation({
-      robots: this.robotsCfg,
-      ai: cloneAi(),
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...this.host.settings,
-        rulesMode: "freeplay",
-        numPlayers: 0,
-        telemetry: true,
-      },
-      sandbox: true,
-    });
-    this.sim.startSandbox();
+    this.rebuildSim();
   }
 
   private startMassLab(): void {

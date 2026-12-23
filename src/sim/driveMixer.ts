@@ -62,10 +62,10 @@ export interface ArcadeBreakdown {
 export function explainArcadeMix(
   throttleUnits: number,
   turnUnits: number,
-  options: { deadband: number; aux: boolean; auxScale?: number },
+  options: { deadband: number; aux: boolean; auxScale?: number; turnProportion?: number },
 ): ArcadeBreakdown {
   const throttle = applyDeadband(throttleUnits, options.deadband);
-  const turn = applyDeadband(turnUnits, options.deadband);
+  const turn = applyDeadband(turnUnits, options.deadband) * (options.turnProportion ?? 1);
   const leftUnscaled = throttle + turn;
   const rightUnscaled = throttle - turn;
   const peak = Math.max(Math.abs(leftUnscaled), Math.abs(rightUnscaled));
@@ -98,7 +98,7 @@ export function explainArcadeMix(
 export function mixArcade(
   throttleUnits: number,
   turnUnits: number,
-  options: { deadband: number; aux: boolean; auxScale?: number },
+  options: { deadband: number; aux: boolean; auxScale?: number; turnProportion?: number },
 ): MixedMotors {
   const explained = explainArcadeMix(throttleUnits, turnUnits, options);
   return { left: explained.left, right: explained.right };

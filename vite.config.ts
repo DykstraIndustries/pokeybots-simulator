@@ -31,6 +31,7 @@ function serveLessons() {
     },
     closeBundle() {
       if (existsSync(root)) cpSync(root, resolve("dist/lessons"), { recursive: true });
+      if (existsSync(resolve("flasher"))) cpSync(resolve("flasher"), resolve("dist/flasher"), { recursive: true });
     },
   };
 }

@@ -22,7 +22,7 @@ export class TouchControls {
         <div class="touch-knob"></div>
       </div>
       <div class="touch-actions">
-        <button type="button" class="touch-aux">AUX</button>
+        <button type="button" class="touch-aux">Precision 40%</button>
         <label class="touch-trigger-wrap">Arm
           <input class="touch-trigger" type="range" min="0" max="100" value="0" />
         </label>

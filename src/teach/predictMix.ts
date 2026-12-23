@@ -50,8 +50,8 @@ export function checkMixPrediction(
   } else {
     notes.push("No proportional scale: both mixed sides stayed within ±255.");
   }
-  if (aux) notes.push("AUX 40% applied (255 → 102).");
-  else notes.push("AUX was off.");
+  if (aux) notes.push("Precision 40% applied (255 → 102).");
+  else notes.push("Precision was off.");
   return {
     predicted,
     actual,

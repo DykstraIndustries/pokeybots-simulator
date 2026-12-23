@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>3-ft qualification conversion</title>
+    <style>
+      body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
+      a { color: #ffe066; } h1 { font-family: Georgia, serif; }
+      .card { max-width: 900px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+      canvas { width: 100%; background: #3f8f3a; border-radius: 10px; touch-action: none; }
+      input[type=number] { width: 90px; }
+      button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>3-ft qualification conversion</h1>
+      <p>Drag the finish line. The qualification line is 3 feet from the start. 1 ft = 12 in. 1 ft = 304.8 mm.</p>
+      <canvas id="view" width="820" height="200"></canvas>
+      <p id="out"></p>
+      <h2>Practice</h2>
+      <p>The qualification line is 3 ft from the start. How many millimeters is that?</p>
+      <input id="guess" type="number" step="0.1" />
+      <button id="check">Check</button>
+      <p id="result"></p>
+    </div>
+    <script>
+      let ft = 3;
+      const canvas = document.getElementById("view");
+      function draw() {
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle = "#fff8e8"; ctx.fillRect(40, 40, 8, 120);
+        const x = 40 + ft * 80;
+        ctx.fillStyle = "#ffe066"; ctx.fillRect(x, 40, 8, 120);
+        ctx.fillStyle = "#f4f1ea"; ctx.fillRect(70, 80, 70, 40);
+        ctx.fillStyle = "#fff8e8"; ctx.font = "18px sans-serif";
+        ctx.fillText("start", 28, 30); ctx.fillText(`${ft.toFixed(1)} ft`, x - 10, 30);
+        document.getElementById("out").textContent =
+          `${ft.toFixed(1)} ft = ${(ft * 12).toFixed(1)} in = ${(ft * 304.8).toFixed(1)} mm`;
+      }
+      canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
+      canvas.addEventListener("pointermove", (e) => {
+        if (!e.buttons) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+        ft = Math.max(0.5, Math.min(8, (x - 40) / 80));
+        draw();
+      });
+      document.getElementById("check").onclick = () => {
+        const guess = Number(document.getElementById("guess").value);
+        document.getElementById("result").innerHTML = Math.abs(guess - 914.4) < 0.05
+          ? '<span class="ok">Correct: 3 ft = 914.4 mm</span>'
+          : '<span class="bad">Not yet. 3 × 304.8 = 914.4 mm</span>';
+      };
+      draw();
+    </script>
+  </body>
+</html>

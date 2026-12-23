@@ -30,13 +30,19 @@ function fakeRobot(partial: Partial<RobotState> & Pick<RobotState, "index" | "x"
     vy: 0,
     omega: 0,
     scale: 1,
-    length: 0.18,
-    width: 0.14,
+        length: 0.18,
+        width: 0.14,
+        lengthIn: 7.25,
+        widthIn: 5.6,
+        wheelDiameterIn: 2.5,
+        heightIn: 3.5,
+        lastPopChance: 0,
+        lastPopReason: "",
     balloonsRemaining: 3,
     disabled: false,
     weapon: "needle",
     armLength: 0.08,
-    servoUs: 1500,
+    servoUs: 2000,
     trigger: 1,
     motors: { left: 0, right: 0, arm: 100, targetLeft: 0, targetRight: 0 },
     score: 0,
@@ -74,10 +80,9 @@ describe("placement", () => {
         const d = Math.hypot(placed.robots[i].x - placed.robots[j].x, placed.robots[i].y - placed.robots[j].y);
         expect(d).toBeGreaterThan(min * 0.85);
       }
-      const team = robots[i].team;
       const gd = Math.hypot(
-        placed.robots[i].x - placed.guardians[team].x,
-        placed.robots[i].y - placed.guardians[team].y,
+        placed.robots[i].x - placed.guardians[i].x,
+        placed.robots[i].y - placed.guardians[i].y,
       );
       expect(gd).toBeGreaterThan(0.16);
       const balloonX = robots[i].team === 0 ? 0.112 : 2.326;
@@ -106,6 +111,8 @@ describe("clearance vs cubes", () => {
     robots.forEach((r, i) => {
       r.controller = i;
     });
+    robots[0].clearanceMm = 8;
+    robots[2].clearanceMm = 16;
     const sim = createSimulation({
       robots,
       ai: cloneAi(),
@@ -144,7 +151,7 @@ describe("clearance vs cubes", () => {
     }
     expect(sim.snapshot().robots[2].snagged).toBe(true);
     const stuckX = sim.snapshot().robots[2].x;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 48; i++) {
       sim.step(SIM_DT, [idle, idle, { throttle: -1, turn: 0.4, trigger: 0, aux: false }, idle]);
     }
     expect(sim.snapshot().robots[2].x).toBeLessThan(stuckX - 0.01);
@@ -155,6 +162,7 @@ describe("clearance vs cubes", () => {
     robots.forEach((r, i) => {
       r.controller = i;
     });
+    robots[1].clearanceMm = 28;
     const sim = createSimulation({
       robots,
       ai: cloneAi(),

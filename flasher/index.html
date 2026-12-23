@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pokeybots flasher and configurator</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./flasher.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Pokeybots flasher</h1>
+      <p class="lead">
+        Flash a Robot, Controller, or Ref from Chrome or Edge. No Arduino IDE.
+        Calibration stays in the board unless you choose Erase NVS.
+      </p>
+
+      <section>
+        <h2>1. Pick the board</h2>
+        <label>
+          Firmware
+          <select id="target">
+            <option value="robot-r1">Robot r1 / Rev E.2 pin map</option>
+            <option value="robot-rev-e2">Robot Rev E.2</option>
+            <option value="robot-rev-e">Robot Rev E (no J7, no pixel)</option>
+            <option value="controller-0.6a">Controller rev 0.6a</option>
+            <option value="ref-0.3">Ref rev 0.3</option>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="erase" />
+          Erase NVS calibration and pairing (off by default)
+        </label>
+      </section>
+
+      <section>
+        <h2>2. Flash over USB</h2>
+        <p>Hold BOOT, tap RESET, release BOOT if the board does not enter download mode by itself.</p>
+        <button id="flash" class="primary">Connect and flash</button>
+      </section>
+
+      <section>
+        <h2>3. Configure without recompiling</h2>
+        <p>After flashing, connect again at 115200 baud. This writes ROBOT_ID, Wi-Fi channel, and NVS calibration.</p>
+        <div class="row">
+          <label>ROBOT_ID <input id="rid" type="number" min="1" max="254" value="1" /></label>
+          <label>Wi-Fi channel <input id="ch" type="number" min="1" max="13" value="1" /></label>
+        </div>
+        <div id="robot-cal" class="cal">
+          <h3>Robot calibration</h3>
+          <div class="row">
+            <label>Motor A invert <input id="ainv" type="checkbox" /></label>
+            <label>Motor B invert <input id="binv" type="checkbox" /></label>
+          </div>
+          <div class="row">
+            <label>A fwd min duty <input id="afmn" type="number" min="0" max="255" value="62" /></label>
+            <label>A rev min duty <input id="armn" type="number" min="0" max="255" value="62" /></label>
+            <label>B fwd min duty <input id="bfmn" type="number" min="0" max="255" value="62" /></label>
+            <label>B rev min duty <input id="brmn" type="number" min="0" max="255" value="62" /></label>
+          </div>
+          <p class="hint">Compiled min-duty default stays 62. A per-bot NVS override is optional until battery bench testing.</p>
+          <div class="row">
+            <label>S1 0° µs <input id="s1z" type="number" value="1000" /></label>
+            <label>S1 180° µs <input id="s1f" type="number" value="2000" /></label>
+            <label>S2 0° µs <input id="s2z" type="number" value="1000" /></label>
+            <label>S2 180° µs <input id="s2f" type="number" value="2000" /></label>
+            <label>S3 0° µs <input id="s3z" type="number" value="1000" /></label>
+            <label>S3 180° µs <input id="s3f" type="number" value="2000" /></label>
+          </div>
+          <label>VBAT divider ×1000 <input id="vdiv" type="number" value="2000" /></label>
+        </div>
+        <div id="ctrl-cal" class="cal hidden">
+          <h3>Controller trigger calibration</h3>
+          <div class="row">
+            <label>Trigger min mV <input id="potmin" type="number" value="1200" /></label>
+            <label>Trigger max mV <input id="potmax" type="number" value="1600" /></label>
+          </div>
+        </div>
+        <div class="row">
+          <button id="connect-cfg">Connect serial</button>
+          <button id="read-cfg">Read from board</button>
+          <button id="write-cfg" class="primary">Save to board</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Log</h2>
+        <pre id="log"></pre>
+      </section>
+    </main>
+    <script type="module" src="./flasher.js"></script>
+  </body>
+</html>

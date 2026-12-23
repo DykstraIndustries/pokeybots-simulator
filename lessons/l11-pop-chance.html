@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L11 Pop Chance</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+      body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
+      a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
+      p, label { color: #d8ccb4; }
+      .wrap { max-width: 980px; margin: 0 auto; }
+      .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; margin: 12px 0; }
+      canvas { width: 100%; background: #3f8f3a; border-radius: 10px; touch-action: none; cursor: grab; }
+      pre { background: #14110d; color: #ffe8a3; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
+      button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p><a href="./index.html">Lesson hub</a></p>
+      <h1>L11 · Pop Chance <span class="badge">7.SP.C · probability</span></h1>
+      <p>Drag the tack around the balloon. A square hit aims at the center. A glancing hit skims the edge. Needles also need a brace on the far side.</p>
+      <div class="card">
+        <div class="row">
+          <button id="poke" class="selected">Poking arm</button>
+          <button id="needle">Fixed needle</button>
+          <button id="brace">Brace on / off</button>
+          <button id="easy">Easy balloon</button>
+          <button id="tough">Tough balloon</button>
+        </div>
+        <canvas id="view" width="720" height="320"></canvas>
+        <pre id="out"></pre>
+        <button id="try">Try 20 pokes</button>
+        <pre id="trials"></pre>
+      </div>
+    </div>
+    <script>
+      const balloon = { x: 430, y: 160, r: 62 };
+      let tack = { x: 250, y: 160 };
+      let mode = "poke";
+      let braced = true;
+      let ease = 0.7;
+      function geometry() {
+        const dx = balloon.x - tack.x;
+        const dy = balloon.y - tack.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const hitX = balloon.x - (dx / dist) * balloon.r;
+        const hitY = balloon.y - (dy / dist) * balloon.r;
+        const offset = Math.hypot(hitX - balloon.x, hitY - balloon.y);
+        const square = Math.max(0, 1 - Math.abs(dy) / balloon.r);
+        const center = Math.max(0, 1 - Math.hypot(tack.x - balloon.x, tack.y - balloon.y) / (balloon.r + 40));
+        return { square, center, hitX, hitY, offset };
+      }
+      function chance() {
+        const g = geometry();
+        if (mode === "needle" && !braced) return 0;
+        if (mode === "poke") return Math.max(0, Math.min(0.97, 0.12 + 0.78 * g.center * (0.45 + 0.55 * ease)));
+        return Math.max(0, Math.min(0.97, 0.08 + 0.84 * g.square * (0.4 + 0.6 * ease)));
+      }
+      function draw() {
+        const c = document.getElementById("view");
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,c.width,c.height);
+        if (braced) {
+          ctx.fillStyle = "#c92a2a";
+          ctx.fillRect(balloon.x + balloon.r - 4, balloon.y - 28, 26, 56);
+          ctx.fillStyle = "#fff8e8"; ctx.font = "14px sans-serif";
+          ctx.fillText("brace", balloon.x + balloon.r + 4, balloon.y + 48);
+        }
+        ctx.fillStyle = ease > 0.5 ? "#ffa8a8" : "#c92a2a";
+        ctx.beginPath(); ctx.arc(balloon.x, balloon.y, balloon.r, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = "#222"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(40, tack.y); ctx.lineTo(tack.x, tack.y); ctx.stroke();
+        ctx.fillStyle = "#d8dde6";
+        ctx.beginPath(); ctx.moveTo(tack.x + 16, tack.y); ctx.lineTo(tack.x, tack.y - 8); ctx.lineTo(tack.x, tack.y + 8); ctx.fill();
+        const g = geometry();
+        ctx.strokeStyle = "#ffe066"; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(balloon.x - balloon.r, balloon.y); ctx.lineTo(balloon.x + balloon.r, balloon.y); ctx.stroke();
+        ctx.setLineDash([]);
+        const p = chance();
+        const frac = Math.round(p * 20);
+        document.getElementById("out").textContent =
+          `P(pop) = ${frac}/20 = ${Math.round(p*100)}%\n` +
+          (mode === "needle" && !braced
+            ? "The needle hit, but nothing is bracing the far side, so the chance is 0."
+            : mode === "poke"
+              ? `Poke center score ${g.center.toFixed(2)}. Closer to the middle means a higher chance.`
+              : `Square score ${g.square.toFixed(2)}. A hit through the middle is closer to 1.`);
+      }
+      const view = document.getElementById("view");
+      function setTack(e) {
+        const rect = view.getBoundingClientRect();
+        tack.x = ((e.clientX - rect.left) / rect.width) * view.width;
+        tack.y = ((e.clientY - rect.top) / rect.height) * view.height;
+        draw();
+      }
+      view.addEventListener("pointerdown", (e) => { view.setPointerCapture(e.pointerId); setTack(e); });
+      view.addEventListener("pointermove", (e) => { if (e.buttons) setTack(e); });
+      document.getElementById("poke").onclick = () => { mode = "poke"; draw(); };
+      document.getElementById("needle").onclick = () => { mode = "needle"; draw(); };
+      document.getElementById("brace").onclick = () => { braced = !braced; draw(); };
+      document.getElementById("easy").onclick = () => { ease = 0.85; draw(); };
+      document.getElementById("tough").onclick = () => { ease = 0.2; draw(); };
+      document.getElementById("try").onclick = () => {
+        const p = chance();
+        let pops = 0;
+        for (let i = 0; i < 20; i++) if (Math.random() < p) pops++;
+        document.getElementById("trials").textContent = `${pops} pops in 20 tries = ${pops}/20 = ${Math.round((100*pops)/20)}%`;
+      };
+      draw();
+    </script>
+  </body>
+</html>

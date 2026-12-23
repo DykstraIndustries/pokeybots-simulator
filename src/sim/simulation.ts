@@ -55,6 +55,7 @@ import {
   roundWinnerFromScore,
 } from "./rules";
 import { computeAiInput, resetAiMemory } from "./ai";
+import { evaluatePopChance } from "./pop";
 import {
   defaultArmLengthIn,
   servoTargetFromArmUnits,
@@ -88,6 +89,8 @@ interface InternalRobot {
   balloonsRemaining: number;
   disabled: boolean;
   popLock: Set<string>;
+  lastPopChance: number;
+  lastPopReason: string;
   snagged: boolean;
   snagTime: number;
   armBlocked: boolean;
@@ -105,6 +108,7 @@ export interface SimulationConfig {
   placement?: MatchPlacement;
   /** Sandbox runs stay live and do not end on the match clock. */
   sandbox?: boolean;
+  fieldLayout?: MatchSettings["fieldLayout"];
 }
 
 export class Simulation {
@@ -141,6 +145,8 @@ export class Simulation {
     this.settings = {
       ...config.settings,
       guardians: cloneGuardians(config.settings.guardians),
+      popEase: config.settings.popEase ?? 0.5,
+      fieldLayout: config.fieldLayout ?? config.settings.fieldLayout ?? "full",
     };
     this.timeRemaining = this.settings.roundSeconds || ROUND_SECONDS;
     this.placement = sanitizePlacement(
@@ -223,7 +229,12 @@ export class Simulation {
   getPlacement(): MatchPlacement {
     return {
       robots: this.placement.robots.map((p) => ({ ...p })),
-      guardians: [{ ...this.placement.guardians[0] }, { ...this.placement.guardians[1] }],
+      guardians: [
+        { ...this.placement.guardians[0] },
+        { ...this.placement.guardians[1] },
+        { ...this.placement.guardians[2] },
+        { ...this.placement.guardians[3] },
+      ],
     };
   }
 
@@ -251,8 +262,8 @@ export class Simulation {
   }
 
   nextRoundOrFinish(): void {
+    if (this.phase === "matchOver") return;
     if (this.phase !== "roundOver") return;
-    this.roundsPlayed += 1;
     if (matchComplete(this.settings.matchMode, this.roundWins, this.roundsPlayed)) {
       this.phase = "matchOver";
       this.winnerTeam = matchWinner(this.roundWins);
@@ -379,16 +390,16 @@ export class Simulation {
 
   private makeWorld(): PhysicsWorld {
     const official = this.settings.rulesMode !== "freeplay";
-    this.settings.guardians = [
-      clampGuardian(this.settings.guardians[0], official),
-      clampGuardian(this.settings.guardians[1], official),
-    ];
+    this.settings.guardians = cloneGuardians(
+      this.settings.guardians.map((g) => clampGuardian(g, official)) as typeof this.settings.guardians,
+    );
     return createPhysicsWorld(
       this.robotsCfg,
       this.settings.guardians,
       this.placement,
       official,
       20260306 + this.roundIndex * 17,
+      this.settings.fieldLayout,
     );
   }
 
@@ -409,6 +420,8 @@ export class Simulation {
       balloonsRemaining: clamp(Math.round(cfg.balloons), 1, 6),
       disabled: false,
       popLock: new Set<string>(),
+      lastPopChance: 0,
+      lastPopReason: "",
       snagged: false,
       snagTime: 0,
       armBlocked: false,
@@ -420,7 +433,14 @@ export class Simulation {
     }));
     this.balloons = [...makeNeutralBalloons(), ...makeBaseBalloons()];
     for (let i = 0; i < this.internals.length; i++) {
-      this.balloons.push(...spawnRobotBalloons(this.robotState(i), this.internals[i].balloonsRemaining));
+      this.balloons.push(
+        ...spawnRobotBalloons(
+          this.robotState(i),
+          this.internals[i].balloonsRemaining,
+          this.internals[i].cfg.balloonMount,
+          this.internals[i].cfg.balloonAttach,
+        ),
+      );
     }
     for (let i = 0; i < this.internals.length; i++) {
       const pose = weaponPose(this.robotState(i));
@@ -438,7 +458,9 @@ export class Simulation {
     const body = this.phys.robots[index].body;
     const p = body.getPosition();
     const v = body.getLinearVelocity();
-    const scale = inner.cfg.scale;
+    const lengthIn = inner.cfg.lengthIn || ROBOT_LENGTH / IN;
+    const widthIn = inner.cfg.widthIn || ROBOT_WIDTH / IN;
+    const scale = lengthIn / (ROBOT_LENGTH / IN);
     return {
       index,
       name: inner.cfg.name,
@@ -452,12 +474,12 @@ export class Simulation {
       vy: v.y,
       omega: body.getAngularVelocity(),
       scale,
-      length: ROBOT_LENGTH * scale,
-      width: ROBOT_WIDTH * scale,
+      length: lengthIn * IN,
+      width: widthIn * IN,
       balloonsRemaining: inner.balloonsRemaining,
       disabled: inner.disabled,
       weapon: inner.cfg.weapon,
-      armLength: (inner.cfg.armLengthIn || defaultArmLengthIn(inner.cfg.weapon)) * IN * scale,
+      armLength: (inner.cfg.armLengthIn || defaultArmLengthIn(inner.cfg.weapon)) * IN,
       servoUs: inner.servoUs,
       trigger: inner.trigger,
       motors: {
@@ -479,6 +501,12 @@ export class Simulation {
       armTipX: inner.armTipX,
       armTipY: inner.armTipY,
       armAngle: inner.armAngle,
+      lengthIn,
+      widthIn,
+      wheelDiameterIn: inner.cfg.wheelDiameterIn,
+      heightIn: inner.cfg.heightIn,
+      lastPopChance: inner.lastPopChance,
+      lastPopReason: inner.lastPopReason,
     };
   }
 
@@ -521,8 +549,12 @@ export class Simulation {
     const grip = clamp(inner.cfg.traction, 0.3, 1.3);
     const power = clamp(inner.cfg.torque, 0.45, 1.6);
     const agility = clamp(0.34 / mass, 0.75, 1.35);
-    const speedMul = inner.cfg.speedMul * agility;
-    const turnMul = inner.cfg.turnMul * agility;
+    const com = clamp(inner.cfg.comForeAft ?? 0, -1, 1);
+    const wheelScale = clamp((inner.cfg.wheelDiameterIn || 2.5) / 2.5, 0.7, 1.35);
+    const comSpeed = 1 - Math.abs(com) * 0.12;
+    const comGrip = 1 + com * 0.08;
+    const speedMul = inner.cfg.speedMul * agility * wheelScale * comSpeed;
+    const turnMul = inner.cfg.turnMul * agility * (1 - com * 0.06);
     const reversing = input.tank
       ? input.tank.left < REVERSE_THRESHOLD && input.tank.right < REVERSE_THRESHOLD
       : input.throttle < -0.1;
@@ -539,7 +571,7 @@ export class Simulation {
     let ix = (desiredVx - vel.x) * mass;
     let iy = (desiredVy - vel.y) * mass;
     const mag = Math.hypot(ix, iy);
-    const maxImpulse = power * grip * mass * 22 * dt * snagScale;
+    const maxImpulse = power * grip * comGrip * mass * 22 * dt * snagScale;
     if (mag > maxImpulse && mag > 1e-6) {
       ix *= maxImpulse / mag;
       iy *= maxImpulse / mag;
@@ -553,7 +585,7 @@ export class Simulation {
 
     const servoTarget =
       inner.cfg.weapon === "needle"
-        ? 1500
+        ? SERVO_MAX_US
         : input.tank
           ? servoTargetFromArmUnits(input.tank.arm, input.tank.parkArm)
           : servoTargetUs(inner.trigger);
@@ -583,8 +615,8 @@ export class Simulation {
       const angle = body.getAngle();
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
-      const halfL = (ROBOT_LENGTH * inner.cfg.scale) / 2;
-      const halfW = (ROBOT_WIDTH * inner.cfg.scale) / 2;
+      const halfL = ((inner.cfg.lengthIn || ROBOT_LENGTH / IN) * IN) / 2;
+      const halfW = ((inner.cfg.widthIn || ROBOT_WIDTH / IN) * IN) / 2;
       for (const cube of this.phys.cubes) {
         const cp = cube.body.getPosition();
         const dx = cp.x - rp.x;
@@ -720,7 +752,13 @@ export class Simulation {
           (b) => b.kind === "robot" && b.ownerRobot === balloon.ownerRobot && !b.popped,
         );
         const idx = owned.findIndex((b) => b.id === balloon.id);
-        const anchors = robotBalloonAnchors(owner, owned.length);
+        const ownerCfg = this.internals[balloon.ownerRobot]?.cfg;
+        const anchors = robotBalloonAnchors(
+          owner,
+          owned.length,
+          ownerCfg?.balloonMount,
+          ownerCfg?.balloonAttach,
+        );
         const anchor = anchors[Math.max(0, idx)] ?? anchors[0];
         if (anchor) {
           balloon.anchorX = anchor.x;
@@ -769,6 +807,27 @@ export class Simulation {
         if (inner.popLock.has(balloon.id)) continue;
         if (!weaponHitsBalloon(pose, balloon.x, balloon.y, balloon.radius)) continue;
         if (!balloonReachable(pose, balloon.x, balloon.y, balloon.radius, robots, guardians, i)) continue;
+        const chance = evaluatePopChance({
+          pose,
+          balloon,
+          robots,
+          cubes: cubeSnapshots(this.phys),
+          guardians,
+          attackerIndex: i,
+          ease: this.settings.popEase ?? 0.5,
+        });
+        inner.lastPopChance = chance.chance;
+        inner.lastPopReason = chance.reason;
+        if (!this.qualification) {
+          if (!chance.canPop) {
+            inner.popLock.add(balloon.id);
+            continue;
+          }
+          if (this.rand() > chance.chance) {
+            inner.popLock.add(balloon.id);
+            continue;
+          }
+        }
         this.popBalloon(i, balloon);
         if (this.phase !== "live") return;
       }
@@ -851,18 +910,26 @@ export class Simulation {
     const result = roundWinnerFromScore(this.roundScore, baseWinner);
     this.roundWinner = result.winner;
     this.draw = result.draw;
-    this.phase = "roundOver";
     if (result.winner !== null) {
       this.roundWins[result.winner] += 1;
       const taken = this.roundScore[0] + this.roundScore[1];
       this.matchPoints[result.winner] += taken;
     }
+    this.roundsPlayed += 1;
     const winnerText =
       result.winner === null ? "Round draw" : `${teamLabel(result.winner)} wins the round`;
     this.message = `${winnerText} — ${reason}`;
     if (baseWinner !== null) {
       this.roundScore[baseWinner] = Math.max(this.roundScore[baseWinner], BASE_POINTS);
     }
+    if (!this.sandbox && matchComplete(this.settings.matchMode, this.roundWins, this.roundsPlayed)) {
+      this.phase = "matchOver";
+      this.winnerTeam = matchWinner(this.roundWins);
+      this.message =
+        this.winnerTeam === null ? "Match draw" : `${teamLabel(this.winnerTeam)} wins the match`;
+      return;
+    }
+    this.phase = "roundOver";
   }
 
   private rand(): number {
