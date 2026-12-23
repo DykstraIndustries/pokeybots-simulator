@@ -39,6 +39,8 @@ npm run package
 
 Referee / ref-mode is intentionally out of scope.
 
+Firmware lives in `firmware/`. The WebSerial flasher lives in `flasher/` and is published at `/flasher/` when that folder is present. The simulator does not model radio CONTROL or telemetry packets, so desk-practice flags `CF_DESK` (0x40) and `TF_DESK` (0x80) stay in firmware. Protocol version stays 2 and packet sizes stay unchanged.
+
 ## Controls
 
 | Player | Drive | Arm | Precision |
