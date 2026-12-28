@@ -11,7 +11,9 @@ export {
   QUAL_DISTANCE_IN,
   QUAL_DISTANCE_M,
 } from "./qualification";
-export { awardBalloonPop, roundWinnerFromScore, matchComplete } from "./rules";
+export { awardBalloonPop, roundWinnerFromScore, matchComplete, combinedMassLegal, RULES_TEXT } from "./rules";
+export { evaluatePopChance, formatChance } from "./pop";
+export { S1_PULSE_US } from "./constants";
 export { weaponPose, weaponHitsBalloon } from "./weapons";
 export { computeAiInput, resetAiMemory, openingDelay, isDeadlocked } from "./ai";
 export { cubeInteraction, clearanceBand } from "./clearance";

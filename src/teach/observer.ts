@@ -74,9 +74,9 @@ export class ObserverTracker {
 export function formatObserverSample(sample: ObserverSample): string {
   return [
     OBSERVER_LABEL,
-    `Distance traveled  ${sample.distanceIn.toFixed(1)} in`,
-    `Position           (${sample.xIn.toFixed(1)}, ${sample.yIn.toFixed(1)}) in`,
-    `Heading            ${sample.headingDeg.toFixed(0)}°`,
-    `Speed              ${sample.speedInPerS.toFixed(1)} in/s`,
+    `Distance traveled  ${sample.distanceIn.toFixed(1)}`,
+    `Position           (${sample.xIn.toFixed(1)}, ${sample.yIn.toFixed(1)})`,
+    `Heading            ${sample.headingDeg.toFixed(0)}`,
+    `Speed              ${sample.speedInPerS.toFixed(1)}`,
   ].join("\n");
 }

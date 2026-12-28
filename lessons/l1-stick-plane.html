@@ -2,96 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content="0; url=../index.html#mixing" />
     <title>L1 Signed-Number Stick Plane</title>
-    <style>
-      :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
-      * { box-sizing: border-box; }
-      body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
-      a { color: #ffe066; }
-      h1,h2 { font-family: Georgia, serif; margin: 0 0 8px; }
-      p { color: #d8ccb4; }
-      .wrap { max-width: 1100px; margin: 0 auto; }
-      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-      .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; }
-      canvas { width: 100%; background: #14110d; border-radius: 10px; }
-      pre { background: #14110d; color: #ffe8a3; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
-      .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
-      @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-    </style>
+    <script>
+      (function () {
+        var hosted = "../index.html#mixing";
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.location.hash = "mixing";
+          }
+        } catch (e) {}
+        window.location.replace(hosted);
+      })();
+    </script>
   </head>
   <body>
-    <div class="wrap">
-      <p><a href="./index.html">Lesson hub</a></p>
-      <h1>L1 · Signed-Number Stick Plane <span class="badge">6.NS.C.5 · 6.NS.C.8</span></h1>
-      <p>The Pokeybots stick lives on a coordinate plane. Turn is x, throttle is y, both from −255 to 255. The gold ring is the ±15 deadband. Distance from the origin is √(turn² + throttle²).</p>
-      <div class="grid">
-        <div class="card">
-          <h2>Drag the stick</h2>
-          <canvas id="plane" width="420" height="420"></canvas>
-        </div>
-        <div class="card">
-          <h2>Readouts</h2>
-          <pre id="out"></pre>
-          <p>Quadrant I: +turn, +throttle (forward-right). Quadrant III: both negative (reverse-left). Inside the ring, firmware treats the stick as 0.</p>
-        </div>
-      </div>
-    </div>
-    <script>
-      const STICK_MAX = 255, DEAD = 15;
-      const canvas = document.getElementById("plane");
-      const ctx = canvas.getContext("2d");
-      let turn = 0, throttle = 0, dragging = false;
-      function setFromEvent(e) {
-        const r = canvas.getBoundingClientRect();
-        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        const radius = Math.min(r.width, r.height) * 0.42;
-        let x = (e.clientX - cx) / radius, y = (e.clientY - cy) / radius;
-        const mag = Math.hypot(x, y);
-        if (mag > 1) { x /= mag; y /= mag; }
-        turn = Math.round(x * STICK_MAX);
-        throttle = Math.round(-y * STICK_MAX);
-        draw();
-      }
-      canvas.addEventListener("pointerdown", (e) => { dragging = true; canvas.setPointerCapture(e.pointerId); setFromEvent(e); });
-      canvas.addEventListener("pointermove", (e) => { if (dragging) setFromEvent(e); });
-      canvas.addEventListener("pointerup", () => { dragging = false; });
-      function draw() {
-        const w = canvas.width, h = canvas.height, cx = w/2, cy = h/2, radius = Math.min(w,h)*0.42;
-        ctx.clearRect(0,0,w,h);
-        ctx.fillStyle = "#14110d"; ctx.fillRect(0,0,w,h);
-        ctx.strokeStyle = "#8a6232"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI*2); ctx.stroke();
-        ctx.strokeStyle = "rgba(255,255,255,.25)";
-        ctx.beginPath(); ctx.moveTo(cx-radius, cy); ctx.lineTo(cx+radius, cy); ctx.moveTo(cx, cy-radius); ctx.lineTo(cx, cy+radius); ctx.stroke();
-        ctx.fillStyle = "#d8ccb4"; ctx.font = "14px sans-serif"; ctx.textAlign = "center";
-        ctx.fillText("+throttle / forward", cx, cy - radius - 8);
-        ctx.fillText("−throttle / reverse", cx, cy + radius + 18);
-        ctx.fillText("+turn", cx + radius - 10, cy - 8);
-        ctx.fillText("−turn", cx - radius + 16, cy - 8);
-        const deadR = radius * (DEAD / STICK_MAX);
-        ctx.beginPath(); ctx.arc(cx, cy, deadR, 0, Math.PI*2);
-        ctx.fillStyle = "rgba(255,224,102,.18)"; ctx.fill();
-        ctx.strokeStyle = "#ffe066"; ctx.stroke();
-        const kx = cx + (turn / STICK_MAX) * radius;
-        const ky = cy - (throttle / STICK_MAX) * radius;
-        ctx.beginPath(); ctx.arc(kx, ky, 12, 0, Math.PI*2); ctx.fillStyle = "#2f9e44"; ctx.fill();
-        const dist = Math.hypot(turn, throttle);
-        const liveT = Math.abs(throttle) < DEAD ? 0 : throttle;
-        const liveU = Math.abs(turn) < DEAD ? 0 : turn;
-        const quad = turn === 0 && throttle === 0 ? "origin" :
-          turn >= 0 && throttle >= 0 ? "I" : turn < 0 && throttle >= 0 ? "II" : turn < 0 && throttle < 0 ? "III" : "IV";
-        document.getElementById("out").textContent = [
-          `turn      ${turn}`,
-          `throttle  ${throttle}`,
-          `quadrant  ${quad}`,
-          `distance from origin  ${dist.toFixed(1)}`,
-          `after ±15 deadband    turn ${liveU}  throttle ${liveT}`,
-          liveT > 0 ? "Forward PWM (positive throttle)" : liveT < 0 ? "Reverse PWM (negative throttle)" : "No forward/reverse command",
-        ].join("\n");
-      }
-      draw();
-    </script>
+    <p>L1 now lives in the Arcade Mixing Lesson, which shows the stick plane and what each motor does.</p>
+    <p><a href="../index.html#mixing">Open the arcade mixing lesson</a></p>
+    <p><a href="./index.html">Lesson hub</a></p>
   </body>
 </html>

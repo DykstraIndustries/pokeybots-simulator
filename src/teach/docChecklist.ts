@@ -44,7 +44,7 @@ function unexplainedMagicNumbers(source: string): string[] {
     const explained =
       comments.includes(n) ||
       (n === "77" && (comments.includes("30%") || comments.includes("30 %") || comments.includes("30 percent"))) ||
-      (n === "102" && (comments.includes("40%") || comments.includes("40 %") || comments.includes("aux")));
+      (n === "102" && (comments.includes("40%") || comments.includes("40 %") || comments.includes("aux") || comments.includes("precision")));
     if (!explained) found.push(n);
   }
   return found;
@@ -81,7 +81,7 @@ export function checkDocumentation(source: string): ChecklistItem[] {
       ok: constantsOk,
       hint: constantsOk
         ? "Magic numbers such as 77 or 102 have nearby comments."
-        : `Explain numbers like ${missing.join(", ")} (for example, 77 = 30% of 255, 102 = AUX 40%).`,
+        : `Explain numbers like ${missing.join(", ")} (for example, 77 = 30% of 255, 102 = Precision 40%).`,
     },
     {
       id: "attribution",

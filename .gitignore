@@ -18,6 +18,12 @@ coverage/
 .env.*
 !.env.example
 
+# Firmware compile cache (prebuilt flasher binaries live in flasher/firmware/)
+firmware/build-out/
+firmware/**/build/
+firmware/**/*.elf
+firmware/**/*.map
+
 # Packaged deliverables (generated locally)
 pokeybots-simulator-web.zip
 pokeybots-simulator-standalone.html

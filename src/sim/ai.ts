@@ -14,6 +14,8 @@ export interface AiMemory {
   flankSign: number;
   nextTacticAt: number;
   lockTime: number;
+  lastSwingAt: number;
+  swingHeld: number;
 }
 
 const memory = new Map<number, AiMemory>();
@@ -40,6 +42,8 @@ function mem(index: number, robot: RobotState, cfg: AiConfig, rng: () => number)
       flankSign: rng() > 0.5 ? 1 : -1,
       nextTacticAt: 0.8 + rng() * 1.4,
       lockTime: 0,
+      lastSwingAt: -999,
+      swingHeld: 0,
     };
     memory.set(index, m);
   }
@@ -254,6 +258,22 @@ export function computeAiInput(
   }
 
   if (robot.weapon === "needle" && !robot.armBlocked) trigger = 1;
+
+  if (trigger > 0) {
+    const cooldown = Math.max(0.15, cfg.swingCooldown);
+    if (m.swingHeld > 0) {
+      m.swingHeld -= dt;
+      trigger = 1;
+    } else if (m.liveTime - m.lastSwingAt >= cooldown) {
+      m.lastSwingAt = m.liveTime;
+      m.swingHeld = 0.22;
+      trigger = 1;
+    } else {
+      trigger = 0;
+    }
+  } else {
+    m.swingHeld = 0;
+  }
 
   return {
     throttle: drive.throttle,

@@ -18,6 +18,9 @@ function run(command, args, cwd = root) {
 }
 
 run("npm", ["run", "build"]);
+if (existsSync(resolve(root, "flasher"))) {
+  cpSync(resolve(root, "flasher"), resolve(dist, "flasher"), { recursive: true });
+}
 mkdirSync(outDir, { recursive: true });
 
 const zipPath = resolve(outDir, "pokeybots-simulator-web.zip");

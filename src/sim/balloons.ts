@@ -70,13 +70,26 @@ export function makeBaseBalloons(): BalloonState[] {
   ];
 }
 
-export function robotBalloonAnchors(robot: RobotState, count: number): { x: number; y: number }[] {
+export function robotBalloonAnchors(
+  robot: RobotState,
+  count: number,
+  mount: "rear" | "left" | "right" | "top" = "rear",
+  attach: "string" | "clip" | "tape" = "string",
+): { x: number; y: number }[] {
   const anchors: { x: number; y: number }[] = [];
-  const back = robot.angle + Math.PI;
+  const base =
+    mount === "left"
+      ? robot.angle - Math.PI / 2
+      : mount === "right"
+        ? robot.angle + Math.PI / 2
+        : mount === "top"
+          ? robot.angle
+          : robot.angle + Math.PI;
+  const attachReach = attach === "clip" ? 0.038 : attach === "tape" ? 0.028 : 0.055;
   for (let i = 0; i < count; i++) {
     const spread = (i - (count - 1) / 2) * 0.42;
-    const ang = back + spread;
-    const reach = robot.length * 0.55 + robot.balloonsRemaining * 0.004 + 0.055;
+    const ang = base + spread;
+    const reach = robot.length * 0.55 + robot.balloonsRemaining * 0.004 + attachReach;
     anchors.push({
       x: robot.x + Math.cos(ang) * reach,
       y: robot.y + Math.sin(ang) * reach,
@@ -85,8 +98,13 @@ export function robotBalloonAnchors(robot: RobotState, count: number): { x: numb
   return anchors;
 }
 
-export function spawnRobotBalloons(robot: RobotState, count: number): BalloonState[] {
-  return robotBalloonAnchors(robot, count).map((a, i) => ({
+export function spawnRobotBalloons(
+  robot: RobotState,
+  count: number,
+  mount: "rear" | "left" | "right" | "top" = "rear",
+  attach: "string" | "clip" | "tape" = "string",
+): BalloonState[] {
+  return robotBalloonAnchors(robot, count, mount, attach).map((a, i) => ({
     id: `r${robot.index}-b${i}`,
     x: a.x,
     y: a.y,

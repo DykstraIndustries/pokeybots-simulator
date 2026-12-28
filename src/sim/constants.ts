@@ -27,7 +27,7 @@ export const SMALL_CUBE = 10 * 0.001;
 export const LARGE_CUBE = 30 * 0.001;
 
 export const GUARDIAN_SIZE = 6 * IN;
-export const GUARDIAN_MASS = 0.5 * LB;
+export const GUARDIAN_MASS = 0.28 * LB;
 
 export const ROBOT_LENGTH = 7.2 * IN;
 export const ROBOT_WIDTH = 5.6 * IN;
@@ -51,8 +51,18 @@ export const DRIVE_DECEL_PER_S = 1275;
 /** Tank reverse counts as reversing once both sides are below this PWM. */
 export const REVERSE_THRESHOLD = -26;
 
-export const SERVO_MIN_US = 1000;
-export const SERVO_MAX_US = 1500;
+/**
+ * Named S1 (and matching S2/S3) pulse endpoints.
+ * Firmware: 0° = 1000 µs park, 180° = 2000 µs full travel.
+ * Change only this object when the bench mapping changes.
+ */
+export const S1_PULSE_US = {
+  park: 1000,
+  full: 2000,
+} as const;
+
+export const SERVO_MIN_US = S1_PULSE_US.park;
+export const SERVO_MAX_US = S1_PULSE_US.full;
 export const ARM_MAX_DEG = 180;
 export const SERVO_SLEW_US_PER_SEC = 4000;
 export const TRIGGER_LIVE_MAX = 50;
@@ -70,3 +80,10 @@ export const TEAM_ORANGE = 1;
 
 export const GREEN_ZONE_COLOR = "rgba(92, 168, 78, 0.28)";
 export const ORANGE_ZONE_COLOR = "rgba(232, 132, 48, 0.30)";
+
+/** Combined robot + corresponding guardian must stay under 1 lb. */
+export const COMBINED_MASS_LIMIT_G = 453.6;
+export const COMBINED_MASS_LIMIT_KG = COMBINED_MASS_LIMIT_G / 1000;
+
+export const ROBOT_COUNT = 4;
+export const WHEEL_COUNT = 2;

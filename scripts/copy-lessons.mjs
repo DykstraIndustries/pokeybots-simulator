@@ -13,4 +13,7 @@ if (!existsSync(src)) {
 }
 mkdirSync(resolve(root, "dist"), { recursive: true });
 cpSync(src, dest, { recursive: true });
+if (existsSync(resolve(root, "flasher"))) {
+  cpSync(resolve(root, "flasher"), resolve(root, "dist", "flasher"), { recursive: true });
+}
 console.log(`Copied lessons to ${dest}`);

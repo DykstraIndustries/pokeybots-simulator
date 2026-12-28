@@ -21,7 +21,7 @@ describe("simulation", () => {
     expect(snap.balloons.filter((b) => b.kind === "neutral")).toHaveLength(3);
     expect(snap.balloons.filter((b) => b.kind === "base")).toHaveLength(2);
     expect(snap.cubes.length).toBeGreaterThan(20);
-    expect(snap.guardians).toHaveLength(2);
+    expect(snap.guardians).toHaveLength(4);
 
     for (let i = 0; i < 60 * 6; i++) sim.step(SIM_DT, [null, null, null, null]);
     snap = sim.snapshot();

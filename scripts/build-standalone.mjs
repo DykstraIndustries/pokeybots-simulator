@@ -3,7 +3,7 @@
  * Inline the Vite dist/ output into one HTML file that can be opened
  * directly from disk (file://) with no local server.
  */
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -49,6 +49,19 @@ html = html.replace(
     js = js.replace(/\n?\/\/# sourceMappingURL=.*$/m, "");
     return `<script type="module">\n${inlineSafe(js, "</script>")}\n</script>`;
   },
+);
+
+const lessonsDir = resolve(root, "lessons");
+const embedded = {};
+if (existsSync(lessonsDir)) {
+  for (const name of readdirSync(lessonsDir)) {
+    const file = resolve(lessonsDir, name);
+    if (statSync(file).isFile()) embedded[name] = readFileSync(file, "utf8");
+  }
+}
+html = html.replace(
+  "</body>",
+  `<script>window.__POKEYBOTS_LESSONS__ = ${JSON.stringify(embedded).replace(/</g, "\\u003c")};</script>\n</body>`,
 );
 
 if (html.includes("./assets/") || html.includes("./favicon.svg")) {

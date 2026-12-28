@@ -1,4 +1,15 @@
-import type { AiConfig, GuardianConfig, MatchSettings, RobotConfig } from "./types";
+import { ROBOT_LENGTH, ROBOT_WIDTH, IN } from "./constants";
+import { AI_RANGES, GUARDIAN_RANGES, ROBOT_RANGES, rangeCenter } from "./ranges";
+import type {
+  AiConfig,
+  BalloonAttach,
+  BalloonMount,
+  GuardianConfig,
+  GuardianTuple,
+  MatchSettings,
+  RobotConfig,
+  WeaponKind,
+} from "./types";
 
 export const PALETTE = [
   "#f4f1ea",
@@ -13,89 +24,75 @@ export const PALETTE = [
   "#495057",
 ];
 
+const CENTER_ROBOT = {
+  scale: 1,
+  speedMul: rangeCenter(ROBOT_RANGES.speedMul),
+  turnMul: rangeCenter(ROBOT_RANGES.turnMul),
+  armLengthIn: rangeCenter(ROBOT_RANGES.armLengthIn),
+  balloons: Math.floor(rangeCenter(ROBOT_RANGES.balloons)),
+  clearanceMm: Math.round(rangeCenter(ROBOT_RANGES.clearanceMm)),
+  massKg: rangeCenter(ROBOT_RANGES.massKg),
+  traction: rangeCenter(ROBOT_RANGES.traction),
+  torque: rangeCenter(ROBOT_RANGES.torque),
+  lengthIn: rangeCenter(ROBOT_RANGES.lengthIn),
+  widthIn: rangeCenter(ROBOT_RANGES.widthIn),
+  wheelDiameterIn: rangeCenter(ROBOT_RANGES.wheelDiameterIn),
+  heightIn: rangeCenter(ROBOT_RANGES.heightIn),
+  comForeAft: rangeCenter(ROBOT_RANGES.comForeAft),
+  balloonMount: "rear" as BalloonMount,
+  balloonAttach: "string" as BalloonAttach,
+};
+
+function robot(
+  name: string,
+  color: string,
+  team: 0 | 1,
+  controller: RobotConfig["controller"],
+  weapon: WeaponKind,
+): RobotConfig {
+  return {
+    name,
+    color,
+    team,
+    controller,
+    weapon,
+    ...CENTER_ROBOT,
+    scale: CENTER_ROBOT.lengthIn / (ROBOT_LENGTH / IN),
+  };
+}
+
 export const DEFAULT_ROBOTS: RobotConfig[] = [
-  {
-    name: "Robot 1",
-    color: "#f4f1ea",
-    team: 0,
-    controller: 0,
-    scale: 1.05,
-    speedMul: 0.86,
-    turnMul: 0.82,
-    armLengthIn: 9.5,
-    balloons: 3,
-    weapon: "sweep",
-    clearanceMm: 8,
-    massKg: 0.4,
-    traction: 1.05,
-    torque: 1.32,
-  },
-  {
-    name: "Robot 2",
-    color: "#3cb44b",
-    team: 0,
-    controller: null,
-    scale: 0.9,
-    speedMul: 1.22,
-    turnMul: 1.28,
-    armLengthIn: 3.2,
-    balloons: 3,
-    weapon: "needle",
-    clearanceMm: 28,
-    massKg: 0.22,
-    traction: 0.68,
-    torque: 0.72,
-  },
-  {
-    name: "Robot 3",
-    color: "#7b4ea3",
-    team: 1,
-    controller: null,
-    scale: 0.96,
-    speedMul: 1,
-    turnMul: 1,
-    armLengthIn: 5.4,
-    balloons: 3,
-    weapon: "servo",
-    clearanceMm: 16,
-    massKg: 0.3,
-    traction: 0.82,
-    torque: 1,
-  },
-  {
-    name: "Robot 4",
-    color: "#f0c419",
-    team: 1,
-    controller: null,
-    scale: 0.94,
-    speedMul: 0.92,
-    turnMul: 0.95,
-    armLengthIn: 3.2,
-    balloons: 3,
-    weapon: "needle",
-    clearanceMm: 12,
-    massKg: 0.35,
-    traction: 1.12,
-    torque: 1.18,
-  },
+  robot("Robot 1", "#f4f1ea", 0, 0, "sweep"),
+  robot("Robot 2", "#3cb44b", 0, null, "needle"),
+  robot("Robot 3", "#7b4ea3", 1, null, "servo"),
+  robot("Robot 4", "#f0c419", 1, null, "needle"),
 ];
 
-export const DEFAULT_GUARDIANS: [GuardianConfig, GuardianConfig] = [
-  { shape: "wedge", sizeIn: 6, massLb: 0.5, friction: 0.72 },
-  { shape: "disc", sizeIn: 6, massLb: 0.45, friction: 0.55 },
+const CENTER_GUARDIAN: GuardianConfig = {
+  shape: "wedge",
+  sizeIn: rangeCenter(GUARDIAN_RANGES.sizeIn),
+  massLb: rangeCenter(GUARDIAN_RANGES.massLb),
+  friction: Number(rangeCenter(GUARDIAN_RANGES.friction).toFixed(2)),
+};
+
+export const DEFAULT_GUARDIANS: GuardianTuple = [
+  { ...CENTER_GUARDIAN, shape: "wedge" },
+  { ...CENTER_GUARDIAN, shape: "disc" },
+  { ...CENTER_GUARDIAN, shape: "bar" },
+  { ...CENTER_GUARDIAN, shape: "corner" },
 ];
 
-const AI_BASE = {
-  engageRangeBonusIn: 8,
-  swingCooldown: 0.55,
-  wobble: 0.18,
-  chaseSpeedMul: 0.72,
-  flank: 0.7,
-  defendBase: 0.55,
-  openingHesitation: 0.55,
-  hesitance: 0.42,
-  variance: 0.5,
-  unstickTime: 1.0,
+const AI_BASE: AiConfig = {
+  engageRangeBonusIn: rangeCenter(AI_RANGES.engageRangeBonusIn),
+  swingCooldown: rangeCenter(AI_RANGES.swingCooldown),
+  wobble: rangeCenter(AI_RANGES.wobble),
+  chaseSpeedMul: rangeCenter(AI_RANGES.chaseSpeedMul),
+  flank: rangeCenter(AI_RANGES.flank),
+  defendBase: rangeCenter(AI_RANGES.defendBase),
+  openingHesitation: rangeCenter(AI_RANGES.openingHesitation),
+  hesitance: rangeCenter(AI_RANGES.hesitance),
+  variance: rangeCenter(AI_RANGES.variance),
+  unstickTime: rangeCenter(AI_RANGES.unstickTime),
 };
 
 export const DEFAULT_AI: Record<number, AiConfig> = {
@@ -144,9 +141,13 @@ export const DEFAULT_SETTINGS: MatchSettings = {
   batteryDrain: false,
   teacherMeasurements: false,
   numPlayers: 1,
+  popEase: 0.5,
+  fieldLayout: "full",
   guardians: [
     { ...DEFAULT_GUARDIANS[0] },
     { ...DEFAULT_GUARDIANS[1] },
+    { ...DEFAULT_GUARDIANS[2] },
+    { ...DEFAULT_GUARDIANS[3] },
   ],
 };
 
@@ -156,9 +157,19 @@ export function cloneRobots(src: RobotConfig[] = DEFAULT_ROBOTS): RobotConfig[] 
 
 export function normalizeRobot(src: Partial<RobotConfig>, index: number): RobotConfig {
   const base = DEFAULT_ROBOTS[index] ?? DEFAULT_ROBOTS[0];
+  const lengthIn = src.lengthIn ?? (src.scale ? src.scale * (ROBOT_LENGTH / IN) : base.lengthIn);
+  const widthIn = src.widthIn ?? (src.scale ? src.scale * (ROBOT_WIDTH / IN) : base.widthIn);
   return {
     ...base,
     ...src,
+    lengthIn,
+    widthIn,
+    scale: lengthIn / (ROBOT_LENGTH / IN),
+    wheelDiameterIn: src.wheelDiameterIn ?? base.wheelDiameterIn,
+    heightIn: src.heightIn ?? base.heightIn,
+    comForeAft: src.comForeAft ?? base.comForeAft,
+    balloonMount: src.balloonMount ?? base.balloonMount,
+    balloonAttach: src.balloonAttach ?? base.balloonAttach,
     clearanceMm: src.clearanceMm ?? base.clearanceMm,
     massKg: src.massKg ?? base.massKg,
     traction: src.traction ?? base.traction,
@@ -183,20 +194,82 @@ export function normalizeAi(src: Partial<AiConfig> | undefined, index: number): 
   return { ...base, ...src };
 }
 
-export function cloneGuardians(
-  src: [GuardianConfig, GuardianConfig] = DEFAULT_GUARDIANS,
-): [GuardianConfig, GuardianConfig] {
-  return [{ ...DEFAULT_GUARDIANS[0], ...src[0] }, { ...DEFAULT_GUARDIANS[1], ...src[1] }];
+export function cloneGuardians(src: GuardianTuple | GuardianConfig[] = DEFAULT_GUARDIANS): GuardianTuple {
+  return [0, 1, 2, 3].map((i) => ({
+    ...DEFAULT_GUARDIANS[i],
+    ...(src[i] ?? {}),
+  })) as GuardianTuple;
 }
 
-export function clampGuardian(
-  cfg: GuardianConfig,
-  official: boolean,
-): GuardianConfig {
+export function clampGuardian(cfg: GuardianConfig, official: boolean): GuardianConfig {
   return {
     shape: cfg.shape,
     sizeIn: Math.max(3, Math.min(official ? 6 : 8, cfg.sizeIn)),
-    massLb: Math.max(0.15, Math.min(official ? 0.5 : 1, cfg.massLb)),
+    massLb: Math.max(0.12, Math.min(official ? 0.4 : 0.7, cfg.massLb)),
     friction: Math.max(0.12, Math.min(1.2, cfg.friction)),
   };
+}
+
+export function centerRobots(src: RobotConfig[] = DEFAULT_ROBOTS): RobotConfig[] {
+  return src.map((r, i) =>
+    normalizeRobot(
+      {
+        ...r,
+        ...CENTER_ROBOT,
+        name: r.name,
+        color: r.color,
+        team: r.team,
+        controller: r.controller,
+        weapon: r.weapon,
+      },
+      i,
+    ),
+  );
+}
+
+export function varyRobots(
+  src: RobotConfig[],
+  mode: "normalize" | "randomize" | "standard",
+  rng: () => number = Math.random,
+): RobotConfig[] {
+  if (mode === "normalize") return centerRobots(src);
+  return src.map((robot, i) => {
+    const next = { ...normalizeRobot(robot, i) };
+    const keys = Object.keys(ROBOT_RANGES) as (keyof typeof ROBOT_RANGES)[];
+    for (const key of keys) {
+      const range = ROBOT_RANGES[key];
+      const mid = rangeCenter(range);
+      if (mode === "randomize") {
+        const raw = range.min + rng() * (range.max - range.min);
+        (next[key] as number) = key === "balloons" || key === "clearanceMm" ? Math.round(raw) : raw;
+      } else {
+        const span = (range.max - range.min) * 0.12;
+        const raw = mid + (rng() * 2 - 1) * span;
+        (next[key] as number) = key === "balloons" || key === "clearanceMm" ? Math.round(raw) : raw;
+      }
+    }
+    next.scale = next.lengthIn / (ROBOT_LENGTH / IN);
+    return next;
+  });
+}
+
+export function varyAi(
+  src: Record<number, AiConfig>,
+  mode: "normalize" | "randomize" | "standard",
+  rng: () => number = Math.random,
+): Record<number, AiConfig> {
+  const out: Record<number, AiConfig> = {};
+  for (let i = 0; i < 4; i++) {
+    const cfg = { ...normalizeAi(src[i], i) };
+    const keys = Object.keys(AI_RANGES) as (keyof typeof AI_RANGES)[];
+    for (const key of keys) {
+      const range = AI_RANGES[key];
+      const mid = rangeCenter(range);
+      if (mode === "normalize") cfg[key] = mid;
+      else if (mode === "randomize") cfg[key] = range.min + rng() * (range.max - range.min);
+      else cfg[key] = mid + (rng() * 2 - 1) * (range.max - range.min) * 0.12;
+    }
+    out[i] = cfg;
+  }
+  return out;
 }

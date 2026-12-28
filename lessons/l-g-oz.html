@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Grams and ounces</title>
+  <style>
+    body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
+    a { color: #ffe066; } h1 { font-family: Georgia, serif; }
+    .card { max-width: 900px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+    canvas { width: 100%; background: #3f8f3a; border-radius: 10px; touch-action: none; cursor: ns-resize; }
+    input[type=number] { width: 90px; }
+    button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+    .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <p><a href="./index.html">Lesson hub</a></p>
+    <h1>Grams and ounces</h1>
+    <p>Drag the robot or the guardian on the scale. 1 oz ≈ 28.35 g. Robot + guardian must stay under 1 lb = 453.6 g.</p>
+    <canvas id="view" width="820" height="300"></canvas>
+    <p id="out"></p>
+    <h2>Practice</h2>
+    <p>A robot is 260 g and its guardian is 80 g. Are they under 453.6 g? Type 1 for yes, 0 for no.</p>
+    <input id="guess" type="number" />
+    <button id="check">Check</button>
+    <p id="result"></p>
+  </div>
+  <script>
+    let robotG = 260, guardG = 80;
+    const canvas = document.getElementById("view");
+    function draw() {
+      const total = robotG + guardG;
+      const tilt = Math.max(-0.25, Math.min(0.25, (total - 453.6) / 400));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(410, 168);
+      ctx.rotate(tilt);
+      ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(-230, 0); ctx.lineTo(230, 0); ctx.stroke();
+      ctx.fillStyle = "#f4f1ea"; ctx.strokeStyle = "#1d2418"; ctx.lineWidth = 3;
+      ctx.fillRect(-214, -58, 104, 54); ctx.strokeRect(-214, -58, 104, 54);
+      ctx.fillStyle = "#1d2418"; ctx.fillRect(-122, -58, 12, 54);
+      ctx.fillStyle = "#1d2418"; ctx.font = "bold 12px sans-serif";
+      ctx.fillText("FRONT", -168, -28);
+      ctx.fillStyle = "#222";
+      ctx.beginPath(); ctx.arc(-176, -66, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-176, 4, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#f4f1ea"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(-176, -66, 13, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-176, 4, 13, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#ffe066"; ctx.strokeStyle = "#1d2418"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(-162, -86, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c92a2a"; ctx.strokeStyle = "#1d2418";
+      ctx.beginPath(); ctx.moveTo(196, -6); ctx.lineTo(128, -52); ctx.lineTo(128, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffe066";
+      ctx.beginPath(); ctx.arc(168, -64, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff8e8"; ctx.font = "14px sans-serif";
+      ctx.fillText(`${robotG.toFixed(0)} g`, -200, -96); ctx.fillText(`${guardG.toFixed(0)} g`, 140, -74);
+      ctx.restore();
+      ctx.fillStyle = "#8a6232";
+      ctx.beginPath(); ctx.moveTo(410, 168); ctx.lineTo(378, 246); ctx.lineTo(442, 246); ctx.fill();
+      ctx.fillStyle = total < 453.6 ? "#2f9e44" : "#c92a2a";
+      ctx.fillRect(80, 262, Math.min(640, (total / 453.6) * 640), 16);
+      ctx.strokeStyle = "#ffe066"; ctx.strokeRect(80, 262, 640, 16);
+      ctx.fillStyle = "#fff8e8"; ctx.font = "16px sans-serif";
+      ctx.fillText("1 lb", 728, 276);
+      document.getElementById("out").textContent = `${robotG.toFixed(0)} g + ${guardG.toFixed(0)} g = ${total.toFixed(0)} g = ${(total / 28.35).toFixed(2)} oz. ${total < 453.6 ? "Under 1 lb." : "Over 1 lb."}`;
+    }
+    canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
+    canvas.addEventListener("pointermove", (e) => {
+      if (!e.buttons) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      if (x < 410) robotG = Math.max(80, Math.min(360, 360 - y * 0.7));
+      else guardG = Math.max(40, Math.min(220, 280 - y * 0.6));
+      draw();
+    });
+    document.getElementById("check").onclick = () => {
+      document.getElementById("result").innerHTML = Number(document.getElementById("guess").value) === 1
+        ? `<span class="ok">Correct: 340 g is under 453.6 g.</span>`
+        : `<span class="bad">Not yet. 260 + 80 = 340, which is under 453.6.</span>`;
+    };
+    draw();
+  </script>
+</body>
+</html>

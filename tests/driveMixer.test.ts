@@ -20,7 +20,7 @@ describe("firmware arcade mixer", () => {
     expect(mixed.right).toBe(0);
   });
 
-  it("cuts speed to 40% while AUX is held", () => {
+  it("cuts speed to 40% while Precision is held", () => {
     const mixed = mixArcade(255, 0, { deadband: 15, aux: true });
     expect(mixed.left).toBe(102);
     expect(mixed.right).toBe(102);

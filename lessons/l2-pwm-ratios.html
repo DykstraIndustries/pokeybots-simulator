@@ -2,7 +2,6 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%2314180f%27/%3E%3Ccircle cx=%278%27 cy=%278%27 r=%275%27 fill=%27%232f9e44%27/%3E%3C/svg%3E" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>L2 PWM Percent & Ratio Tables</title>
     <style>
@@ -14,21 +13,26 @@
       .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; margin: 12px 0; }
       table { width: 100%; border-collapse: collapse; background: #14110d; color: #ffe8a3; }
       td, th { border-bottom: 1px solid #3a3228; padding: 6px; text-align: left; }
-      input { width: 90px; }
-      button { border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      input[type=range] { width: 100%; accent-color: #2f9e44; }
+      input[type=number] { width: 90px; }
+      button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
       .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
       .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
+      canvas { width: 100%; background: #14110d; border-radius: 10px; }
     </style>
   </head>
   <body>
     <div class="wrap">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>L2 · PWM Percent &amp; Ratio Tables <span class="badge">6.RP.A.1–3</span></h1>
-      <p>Pokeybots PWM is a ratio of 255. 77/255 ≈ 30%. AUX 102/255 = 40%. Radio packets are 24 bytes at 50 Hz = 1,200 B/s. Competition mass is 300 g, which is less than ¾ lb (340 g).</p>
+      <p>PWM is an on/off pulse. The duty cycle is the fraction of each slice that the motor is on. 77/255 ≈ 30%. Precision 102/255 = 40%.</p>
       <div class="card">
-        <h2>Explorer</h2>
-        <label>PWM <input id="pwm" type="range" min="0" max="255" value="77" /></label>
+        <h2>Duty cycle and motors</h2>
+        <label>PWM <span id="pwmv">77</span></label>
+        <input id="pwm" type="range" min="0" max="255" value="77" />
         <p id="explore"></p>
+        <canvas id="duty" width="720" height="140"></canvas>
+        <canvas id="wheels" width="720" height="200"></canvas>
       </div>
       <div class="card">
         <h2>Practice rows</h2>
@@ -42,18 +46,50 @@
     </div>
     <script>
       const pwm = document.getElementById("pwm");
+      let t = 0;
       function refresh() {
         const v = Number(pwm.value);
+        document.getElementById("pwmv").textContent = String(v);
         document.getElementById("explore").textContent =
-          `${v}/255 = ${(v/255).toFixed(3)} = ${(100*v/255).toFixed(1)}% of full PWM`;
+          `${v}/255 = ${(v/255).toFixed(3)} = ${(100*v/255).toFixed(1)}% of full PWM. The yellow blocks are the on time.`;
       }
-      pwm.addEventListener("input", refresh); refresh();
+      function draw() {
+        const v = Number(pwm.value);
+        const duty = v / 255;
+        if (v > 0) t += 0.04 + duty * 0.18;
+        const d = document.getElementById("duty");
+        const dctx = d.getContext("2d");
+        dctx.fillStyle = "#14110d"; dctx.fillRect(0,0,d.width,d.height);
+        dctx.strokeStyle = "#ffe066"; dctx.lineWidth = 3; dctx.beginPath();
+        const slice = 48;
+        for (let x = 16; x < d.width - 16; x++) {
+          const phase = ((x + t * 40) % slice) / slice;
+          const y = phase < duty ? 36 : 100;
+          if (x === 16) dctx.moveTo(x, y); else dctx.lineTo(x, y);
+        }
+        dctx.stroke();
+        dctx.fillStyle = "#d8ccb4"; dctx.font = "16px sans-serif";
+        dctx.fillText(`on ${(duty*100).toFixed(0)}% of each slice`, 16, 24);
+        const c = document.getElementById("wheels");
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,c.width,c.height);
+        ctx.fillStyle = "#f4f1ea"; ctx.fillRect(250,70,180,70);
+        ctx.fillStyle = "#222";
+        ctx.beginPath(); ctx.arc(280, 62, 22, 0, Math.PI*2); ctx.arc(280, 148, 22, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(280, 62); ctx.lineTo(280 + Math.cos(t)*16, 62 + Math.sin(t)*16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(280, 148); ctx.lineTo(280 + Math.cos(t)*16, 148 + Math.sin(t)*16); ctx.stroke();
+        ctx.fillStyle = "#fff8e8"; ctx.font = "18px sans-serif";
+        ctx.fillText(v === 0 ? "Motors off" : `2 wheels turning at ${(duty*100).toFixed(0)}%`, 200, 30);
+        requestAnimationFrame(draw);
+      }
+      pwm.addEventListener("input", refresh); refresh(); draw();
       const items = [
         { q: "77/255 as a percent (nearest whole number)", a: 30 },
-        { q: "AUX 102/255 as a percent", a: 40 },
+        { q: "Precision 102/255 as a percent", a: 40 },
         { q: "24 bytes × 50 Hz = ? bytes per second", a: 1200 },
-        { q: "¾ lb in grams (1 lb = 454 g, nearest gram)", a: 340 },
-        { q: "Is 300 g less than ¾ lb? 1 = yes, 0 = no", a: 1 },
+        { q: "1 lb in grams (nearest gram)", a: 454 },
+        { q: "Is 453 g under 1 lb? 1 = yes, 0 = no", a: 1 },
       ];
       document.getElementById("rows").innerHTML = items.map((item, i) =>
         `<tr><td>${item.q}</td><td><input data-i="${i}" type="number" /></td><td data-r="${i}"></td></tr>`
