@@ -7,13 +7,14 @@
     <style>
       :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
       body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
-      a { color: #ffe066; } h1,h2 { font-family: Georgia, serif; }
-      p, label { color: #d8ccb4; }
+      a { color: #ffe066; } h1 { font-family: Georgia, serif; }
+      p { color: #d8ccb4; }
       .wrap { max-width: 980px; margin: 0 auto; }
       .card { background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 12px; margin: 12px 0; }
       canvas { width: 100%; background: #3f8f3a; border-radius: 10px; touch-action: none; cursor: grab; }
       pre { background: #14110d; color: #ffe8a3; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
       button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+      button.selected { outline: 3px solid #2f9e44; }
       .badge { background: #3a2f16; color: #ffe066; border-radius: 999px; padding: 2px 8px; font-size: .78rem; }
       .row { display: flex; gap: 8px; flex-wrap: wrap; }
     </style>
@@ -22,85 +23,167 @@
     <div class="wrap">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>L11 · Pop Chance <span class="badge">7.SP.C · probability</span></h1>
-      <p>Drag the tack around the balloon. A square hit aims at the center. A glancing hit skims the edge. Needles also need a brace on the far side.</p>
+      <p>Drag the picture. A needle or sweep needs the tack close to square with the balloon surface, and the far side braced. A poking arm pops more often when the end of the swing is close to the balloon center.</p>
       <div class="card">
         <div class="row">
-          <button id="poke" class="selected">Poking arm</button>
-          <button id="needle">Fixed needle</button>
+          <button id="poke">Poking arm</button>
+          <button id="needle" class="selected">Fixed needle</button>
+          <button id="sweep">Sweep arm</button>
           <button id="brace">Brace on / off</button>
           <button id="easy">Easy balloon</button>
           <button id="tough">Tough balloon</button>
         </div>
-        <canvas id="view" width="720" height="320"></canvas>
+        <canvas id="view" width="720" height="360"></canvas>
         <pre id="out"></pre>
         <button id="try">Try 20 pokes</button>
         <pre id="trials"></pre>
       </div>
     </div>
     <script>
-      const balloon = { x: 430, y: 160, r: 62 };
-      let tack = { x: 250, y: 160 };
-      let mode = "poke";
+      const balloon = { x: 500, y: 180, r: 62 };
+      let mode = "needle";
       let braced = true;
       let ease = 0.7;
-      function geometry() {
-        const dx = balloon.x - tack.x;
-        const dy = balloon.y - tack.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const hitX = balloon.x - (dx / dist) * balloon.r;
-        const hitY = balloon.y - (dy / dist) * balloon.r;
-        const offset = Math.hypot(hitX - balloon.x, hitY - balloon.y);
-        const square = Math.max(0, 1 - Math.abs(dy) / balloon.r);
-        const center = Math.max(0, 1 - Math.hypot(tack.x - balloon.x, tack.y - balloon.y) / (balloon.r + 40));
-        return { square, center, hitX, hitY, offset };
+      let hitAngle = Math.PI;
+      let swing = 0.05;
+      const robot = { x: 150, y: 180 };
+
+      function hitPoint() {
+        return {
+          x: balloon.x + Math.cos(hitAngle) * balloon.r,
+          y: balloon.y + Math.sin(hitAngle) * balloon.r,
+        };
+      }
+      function tackAngleDeg() {
+        const hit = hitPoint();
+        const nx = balloon.x - hit.x;
+        const ny = balloon.y - hit.y;
+        const tx = hit.x - (robot.x + 50);
+        const ty = hit.y - robot.y;
+        const nLen = Math.hypot(nx, ny) || 1;
+        const tLen = Math.hypot(tx, ty) || 1;
+        const dot = Math.max(-1, Math.min(1, (nx * tx + ny * ty) / (nLen * tLen)));
+        return Math.acos(dot) * 180 / Math.PI;
+      }
+      function squareScore() {
+        return Math.max(0, 1 - tackAngleDeg() / 70);
+      }
+      function pokeEnd() {
+        return { x: robot.x + Math.cos(swing) * 280, y: robot.y + Math.sin(swing) * 280 };
+      }
+      function centerScore() {
+        const end = pokeEnd();
+        return Math.max(0, 1 - Math.hypot(end.x - balloon.x, end.y - balloon.y) / 100);
       }
       function chance() {
-        const g = geometry();
-        if (mode === "needle" && !braced) return 0;
-        if (mode === "poke") return Math.max(0, Math.min(0.97, 0.12 + 0.78 * g.center * (0.45 + 0.55 * ease)));
-        return Math.max(0, Math.min(0.97, 0.08 + 0.84 * g.square * (0.4 + 0.6 * ease)));
+        if (mode !== "poke" && !braced) return 0;
+        if (mode === "poke") return Math.max(0, Math.min(0.97, 0.12 + 0.78 * centerScore() * (0.45 + 0.55 * ease)));
+        return Math.max(0, Math.min(0.97, 0.08 + 0.84 * squareScore() * (0.4 + 0.6 * ease)));
+      }
+      function drawRobot(ctx) {
+        ctx.fillStyle = "#f4f1ea"; ctx.strokeStyle = "#1d2418"; ctx.lineWidth = 3;
+        ctx.fillRect(robot.x - 50, robot.y - 32, 100, 64);
+        ctx.strokeRect(robot.x - 50, robot.y - 32, 100, 64);
+        ctx.fillStyle = "#1d2418"; ctx.fillRect(robot.x + 38, robot.y - 32, 12, 64);
+        ctx.fillStyle = "#1d2418"; ctx.font = "bold 12px sans-serif";
+        ctx.fillText("FRONT", robot.x - 8, robot.y + 4);
+        ctx.fillStyle = "#222";
+        ctx.beginPath(); ctx.arc(robot.x - 10, robot.y - 42, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(robot.x - 10, robot.y + 42, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#f4f1ea"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(robot.x - 10, robot.y - 42, 16, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(robot.x - 10, robot.y + 42, 16, 0, Math.PI * 2); ctx.stroke();
       }
       function draw() {
         const c = document.getElementById("view");
         const ctx = c.getContext("2d");
-        ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,c.width,c.height);
-        if (braced) {
-          ctx.fillStyle = "#c92a2a";
-          ctx.fillRect(balloon.x + balloon.r - 4, balloon.y - 28, 26, 56);
-          ctx.fillStyle = "#fff8e8"; ctx.font = "14px sans-serif";
-          ctx.fillText("brace", balloon.x + balloon.r + 4, balloon.y + 48);
+        ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0, 0, c.width, c.height);
+        drawRobot(ctx);
+        if (mode !== "poke") {
+          if (braced) {
+            ctx.fillStyle = "#c92a2a";
+            ctx.fillRect(balloon.x + balloon.r - 2, balloon.y - 28, 26, 56);
+            ctx.fillStyle = "#fff8e8"; ctx.font = "14px sans-serif";
+            ctx.fillText("brace", balloon.x + balloon.r + 4, balloon.y + 48);
+          } else {
+            ctx.fillStyle = "#ffa8a8"; ctx.font = "14px sans-serif";
+            ctx.fillText("no brace", balloon.x + balloon.r - 10, balloon.y + 48);
+          }
         }
-        ctx.fillStyle = ease > 0.5 ? "#ffa8a8" : "#c92a2a";
-        ctx.beginPath(); ctx.arc(balloon.x, balloon.y, balloon.r, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle = "#222"; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(40, tack.y); ctx.lineTo(tack.x, tack.y); ctx.stroke();
-        ctx.fillStyle = "#d8dde6";
-        ctx.beginPath(); ctx.moveTo(tack.x + 16, tack.y); ctx.lineTo(tack.x, tack.y - 8); ctx.lineTo(tack.x, tack.y + 8); ctx.fill();
-        const g = geometry();
-        ctx.strokeStyle = "#ffe066"; ctx.setLineDash([6, 4]);
-        ctx.beginPath(); ctx.moveTo(balloon.x - balloon.r, balloon.y); ctx.lineTo(balloon.x + balloon.r, balloon.y); ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.fillStyle = ease > 0.5 ? "#ffc9c9" : "#c92a2a";
+        ctx.beginPath(); ctx.arc(balloon.x, balloon.y, balloon.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#1d2418"; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = "#ffe066";
+        ctx.beginPath(); ctx.arc(balloon.x, balloon.y, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff8e8"; ctx.font = "13px sans-serif";
+        ctx.fillText("center", balloon.x + 8, balloon.y - 8);
+
+        if (mode === "poke") {
+          const end = pokeEnd();
+          ctx.strokeStyle = "rgba(255,224,102,0.95)"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(robot.x, robot.y, 280, -0.7, 0.7); ctx.stroke();
+          ctx.strokeStyle = "#222"; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(robot.x + 50, robot.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+          ctx.fillStyle = "#d8dde6";
+          ctx.beginPath(); ctx.arc(end.x, end.y, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffe066"; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(end.x, end.y); ctx.lineTo(balloon.x, balloon.y); ctx.stroke();
+          ctx.setLineDash([]);
+          const dist = Math.hypot(end.x - balloon.x, end.y - balloon.y);
+          ctx.fillStyle = "#fff8e8"; ctx.font = "15px sans-serif";
+          ctx.fillText("Drag the end of the swing", 20, 28);
+          ctx.fillText(`end is ${dist.toFixed(0)} px from balloon center`, 20, 50);
+        } else {
+          const hit = hitPoint();
+          ctx.strokeStyle = "#222"; ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(robot.x + 50, robot.y);
+          ctx.lineTo(hit.x, hit.y);
+          ctx.stroke();
+          ctx.fillStyle = "#fff8e8"; ctx.font = "13px sans-serif";
+          ctx.fillText("0° is square to the surface", 20, 94);
+          ctx.fillStyle = "#d8dde6";
+          ctx.beginPath(); ctx.arc(hit.x, hit.y, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#74c0fc"; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(balloon.x, balloon.y);
+          ctx.lineTo(balloon.x + Math.cos(hitAngle) * (balloon.r + 36), balloon.y + Math.sin(hitAngle) * (balloon.r + 36));
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#fff8e8"; ctx.font = "15px sans-serif";
+          ctx.fillText("Drag the tack around the balloon", 20, 28);
+          ctx.fillText(`tack angle to surface normal: ${tackAngleDeg().toFixed(0)}°`, 20, 50);
+          ctx.fillStyle = "#74c0fc";
+          ctx.fillText("blue dashed = surface normal", 20, 72);
+        }
         const p = chance();
         const frac = Math.round(p * 20);
-        document.getElementById("out").textContent =
-          `P(pop) = ${frac}/20 = ${Math.round(p*100)}%\n` +
-          (mode === "needle" && !braced
-            ? "The needle hit, but nothing is bracing the far side, so the chance is 0."
-            : mode === "poke"
-              ? `Poke center score ${g.center.toFixed(2)}. Closer to the middle means a higher chance.`
-              : `Square score ${g.square.toFixed(2)}. A hit through the middle is closer to 1.`);
+        const detail = mode === "poke"
+          ? `Swing-end score ${centerScore().toFixed(2)}. Closer to the gold center means a higher chance.`
+          : (braced
+            ? `Square score ${squareScore().toFixed(2)}. A tack aimed along the surface normal is closer to 1.`
+            : "No brace on the far side, so the chance is 0.");
+        document.getElementById("out").textContent = `P(pop) = ${frac}/20 = ${Math.round((frac / 20) * 100)}%\n${detail}`;
       }
       const view = document.getElementById("view");
-      function setTack(e) {
+      function mark(id) {
+        ["poke", "needle", "sweep"].forEach((name) => {
+          document.getElementById(name).classList.toggle("selected", name === id);
+        });
+      }
+      function drag(e) {
         const rect = view.getBoundingClientRect();
-        tack.x = ((e.clientX - rect.left) / rect.width) * view.width;
-        tack.y = ((e.clientY - rect.top) / rect.height) * view.height;
+        const x = ((e.clientX - rect.left) / rect.width) * view.width;
+        const y = ((e.clientY - rect.top) / rect.height) * view.height;
+        if (mode === "poke") swing = Math.atan2(y - robot.y, x - robot.x);
+        else hitAngle = Math.atan2(y - balloon.y, x - balloon.x);
         draw();
       }
-      view.addEventListener("pointerdown", (e) => { view.setPointerCapture(e.pointerId); setTack(e); });
-      view.addEventListener("pointermove", (e) => { if (e.buttons) setTack(e); });
-      document.getElementById("poke").onclick = () => { mode = "poke"; draw(); };
-      document.getElementById("needle").onclick = () => { mode = "needle"; draw(); };
+      view.addEventListener("pointerdown", (e) => { view.setPointerCapture(e.pointerId); drag(e); });
+      view.addEventListener("pointermove", (e) => { if (e.buttons) drag(e); });
+      document.getElementById("poke").onclick = () => { mode = "poke"; mark("poke"); draw(); };
+      document.getElementById("needle").onclick = () => { mode = "needle"; mark("needle"); draw(); };
+      document.getElementById("sweep").onclick = () => { mode = "sweep"; mark("sweep"); draw(); };
       document.getElementById("brace").onclick = () => { braced = !braced; draw(); };
       document.getElementById("easy").onclick = () => { ease = 0.85; draw(); };
       document.getElementById("tough").onclick = () => { ease = 0.2; draw(); };
@@ -108,7 +191,7 @@
         const p = chance();
         let pops = 0;
         for (let i = 0; i < 20; i++) if (Math.random() < p) pops++;
-        document.getElementById("trials").textContent = `${pops} pops in 20 tries = ${pops}/20 = ${Math.round((100*pops)/20)}%`;
+        document.getElementById("trials").textContent = `${pops} pops in 20 tries = ${pops}/20 = ${Math.round((100 * pops) / 20)}%`;
       };
       draw();
     </script>

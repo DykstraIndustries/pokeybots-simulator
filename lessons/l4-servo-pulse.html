@@ -31,7 +31,7 @@
       <div class="grid">
         <div class="card">
           <h2>Pivoting arm</h2>
-          <canvas id="arm" width="420" height="260"></canvas>
+          <canvas id="arm" width="420" height="320"></canvas>
           <label>Angle <span id="angv">0</span>°</label>
           <input id="ang" type="range" min="0" max="180" value="0" />
           <canvas id="wave" width="420" height="140"></canvas>
@@ -70,21 +70,46 @@ int pulseUs(int angle) {
         if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error("Only arithmetic is allowed in this subset.");
         return Function(`"use strict"; return (${expr});`)();
       }
-      function draw(us) {
-        const angle = Number(document.getElementById("ang").value);
-        document.getElementById("angv").textContent = String(angle);
+      function angleFromPulse(us) {
+        return Math.max(0, Math.min(180, ((us - PARK) / SPAN) * 180));
+      }
+      function drawArm(actx, angle) {
+        actx.save(); actx.translate(150, 168);
+        actx.strokeStyle = "rgba(255,224,102,0.95)"; actx.lineWidth = 4;
+        actx.beginPath(); actx.arc(50, 0, 96, -Math.PI/2, Math.PI/2); actx.stroke();
+        [[0, -Math.PI/2], [90, 0], [180, Math.PI/2]].forEach(([deg, rad]) => {
+          const x = 50 + Math.cos(rad) * 96;
+          const y = Math.sin(rad) * 96;
+          actx.strokeStyle = "#ffe066"; actx.lineWidth = 3;
+          actx.beginPath(); actx.moveTo(50 + Math.cos(rad) * 86, Math.sin(rad) * 86);
+          actx.lineTo(50 + Math.cos(rad) * 108, Math.sin(rad) * 108); actx.stroke();
+          actx.fillStyle = "#fff8e8"; actx.font = "bold 14px sans-serif";
+          actx.fillText(`${deg}°`, x + (deg === 90 ? 10 : -8), y + (deg === 0 ? -8 : deg === 180 ? 18 : 4));
+        });
+        actx.fillStyle = "#f4f1ea"; actx.fillRect(-50,-28,100,56);
+        actx.strokeStyle = "#1d2418"; actx.lineWidth = 3; actx.strokeRect(-50,-28,100,56);
+        actx.fillStyle = "#1d2418"; actx.fillRect(40,-28,10,56);
+        actx.fillStyle = "#1d2418"; actx.font = "bold 12px sans-serif"; actx.fillText("FRONT", -18, 4);
+        actx.fillStyle = "#222";
+        actx.beginPath(); actx.arc(-10, -38, 15, 0, Math.PI*2); actx.arc(-10, 38, 15, 0, Math.PI*2); actx.fill();
+        actx.strokeStyle = "#f4f1ea"; actx.lineWidth = 2;
+        actx.beginPath(); actx.arc(-10, -38, 15, 0, Math.PI*2); actx.stroke();
+        actx.beginPath(); actx.arc(-10, 38, 15, 0, Math.PI*2); actx.stroke();
+        const rad = (-90 + angle) * Math.PI / 180;
+        actx.strokeStyle = "#222"; actx.lineWidth = 7;
+        actx.beginPath(); actx.moveTo(50,0); actx.lineTo(50 + Math.cos(rad)*92, Math.sin(rad)*92); actx.stroke();
+        actx.fillStyle = "#d8dde6";
+        actx.beginPath(); actx.arc(50 + Math.cos(rad)*92, Math.sin(rad)*92, 7, 0, Math.PI*2); actx.fill();
+        actx.restore();
+      }
+      function draw(us, shownAngle) {
+        const angle = shownAngle == null ? Number(document.getElementById("ang").value) : shownAngle;
+        document.getElementById("angv").textContent = String(Math.round(angle));
         const pulse = us == null ? expected(angle) : us;
         const arm = document.getElementById("arm");
         const actx = arm.getContext("2d");
         actx.fillStyle = "#3f8f3a"; actx.fillRect(0,0,arm.width,arm.height);
-        actx.save(); actx.translate(120, 150);
-        actx.fillStyle = "#f4f1ea"; actx.fillRect(-50,-28,100,56);
-        actx.fillStyle = "#222";
-        actx.beginPath(); actx.arc(-10, -36, 12, 0, Math.PI*2); actx.arc(-10, 36, 12, 0, Math.PI*2); actx.fill();
-        const rad = (-90 + angle) * Math.PI / 180;
-        actx.strokeStyle = "#222"; actx.lineWidth = 6;
-        actx.beginPath(); actx.moveTo(50,0); actx.lineTo(50 + Math.cos(rad)*90, Math.sin(rad)*90); actx.stroke();
-        actx.restore();
+        drawArm(actx, angle);
         const wave = document.getElementById("wave");
         const wctx = wave.getContext("2d");
         wctx.fillStyle = "#14110d"; wctx.fillRect(0,0,wave.width,wave.height);
@@ -100,12 +125,21 @@ int pulseUs(int angle) {
         try {
           const angle = Number(document.getElementById("ang").value);
           const value = runSubset(document.getElementById("code").value, angle);
-          draw(value);
+          draw(value, angleFromPulse(value));
           document.getElementById("codeout").textContent = `pulseUs(${angle}) → ${value} µs. The arm picture used your result.`;
         } catch (err) {
           document.getElementById("codeout").textContent = String(err.message || err);
         }
       };
+      let sweep = 0;
+      function playSweep() {
+        sweep += 3;
+        if (sweep <= 180) {
+          document.getElementById("ang").value = String(sweep);
+          draw();
+          requestAnimationFrame(playSweep);
+        }
+      }
       document.getElementById("check").onclick = () => {
         try {
           const src = document.getElementById("code").value;
@@ -120,7 +154,7 @@ int pulseUs(int angle) {
           document.getElementById("codeout").textContent = String(err.message || err);
         }
       };
-      draw();
+      playSweep();
     </script>
   </body>
 </html>

@@ -1,63 +1,95 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CAD clearance inches and millimeters</title>
-    <style>
-      body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
-      a { color: #ffe066; } h1 { font-family: Georgia, serif; }
-      .card { max-width: 900px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
-      canvas { width: 100%; background: #f3ead7; border-radius: 10px; }
-      input[type=range] { width: 100%; }
-      input[type=number] { width: 90px; }
-      button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
-      .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
-    </style>
-  </head>
-  <body>
-    <div class="card">
-      <p><a href="./index.html">Lesson hub</a></p>
-      <h1>CAD clearance · inches and millimeters</h1>
-      <p>Drag the robot length on the drawing. 1 inch = 25.4 mm. Use this when you copy a simulator size into CAD.</p>
-      <canvas id="view" width="820" height="220"></canvas>
-      <p id="out"></p>
-      <h2>Practice</h2>
-      <p>A robot is 7.25 in long. How many millimeters is that?</p>
-      <input id="guess" type="number" step="0.1" />
-      <button id="check">Check</button>
-      <p id="result"></p>
-    </div>
-    <script>
-      let inches = 7.25;
-      const canvas = document.getElementById("view");
-      function draw() {
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#f3ead7"; ctx.fillRect(0,0,canvas.width,canvas.height);
-        const px = 40 + inches * 70;
-        ctx.fillStyle = "#4dabf7"; ctx.fillRect(40, 70, px - 40, 70);
-        ctx.strokeStyle = "#1d2418"; ctx.strokeRect(40, 70, px - 40, 70);
-        ctx.fillStyle = "#1d2418"; ctx.font = "18px sans-serif";
-        ctx.fillText(`${inches.toFixed(2)} in`, 40, 50);
-        ctx.fillText(`${(inches * 25.4).toFixed(1)} mm`, 40, 180);
-        ctx.fillText("Drag the right edge", 40, 160);
-        document.getElementById("out").textContent = `${inches.toFixed(2)} in × 25.4 = ${(inches * 25.4).toFixed(1)} mm`;
-      }
-      canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
-      canvas.addEventListener("pointermove", (e) => {
-        if (!e.buttons) return;
-        const rect = canvas.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-        inches = Math.max(1, Math.min(10, (x - 40) / 70));
-        draw();
-      });
-      document.getElementById("check").onclick = () => {
-        const guess = Number(document.getElementById("guess").value);
-        document.getElementById("result").innerHTML = Math.abs(guess - 184.2) < 0.15
-          ? `<span class="ok">Correct: 7.25 × 25.4 = ${(7.25 * 25.4).toFixed(1)} mm</span>`
-          : '<span class="bad">Not yet. Multiply 7.25 by 25.4.</span>';
-      };
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CAD clearance inches and millimeters</title>
+  <style>
+    body { margin: 0; background: #14180f; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; padding: 16px; }
+    a { color: #ffe066; } h1 { font-family: Georgia, serif; }
+    .card { max-width: 900px; margin: 0 auto; background: #241e16; border: 2px solid #8a6232; border-radius: 14px; padding: 16px; }
+    canvas { width: 100%; background: #3f8f3a; border-radius: 10px; touch-action: none; cursor: ew-resize; }
+    input[type=number] { width: 90px; }
+    button { color: #1d2418; border: 2px solid #b08958; background: #efe3cc; border-radius: 10px; padding: 8px 12px; }
+    .ok { color: #8ce99a; } .bad { color: #ffa8a8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <p><a href="./index.html">Lesson hub</a></p>
+    <h1>CAD clearance · inches and millimeters</h1>
+    <p>Drag the gold handle on the robot nose to change length. Drag the gold handle in the gap under the chassis to change clearance. 1 inch = 25.4 mm.</p>
+    <canvas id="view" width="820" height="280"></canvas>
+    <p id="out"></p>
+    <h2>Practice</h2>
+    <p>A robot is 7.25 in long. How many millimeters is that?</p>
+    <input id="guess" type="number" step="0.1" />
+    <button id="check">Check</button>
+    <p id="result"></p>
+  </div>
+  <script>
+    let inches = 7.25;
+    let gapMm = 16;
+    const canvas = document.getElementById("view");
+    function draw() {
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const len = 110 + inches * 42;
+      const bodyH = 64;
+      const gapPx = 12 + gapMm * 1.5;
+      const ground = 236;
+      const bodyBottom = ground - gapPx;
+      const bodyTop = bodyBottom - bodyH;
+      ctx.strokeStyle = "#d8f3dc"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(40, ground); ctx.lineTo(780, ground); ctx.stroke();
+      ctx.fillStyle = "#f4f1ea"; ctx.strokeStyle = "#1d2418"; ctx.lineWidth = 3;
+      ctx.fillRect(80, bodyTop, len, bodyH); ctx.strokeRect(80, bodyTop, len, bodyH);
+      ctx.fillStyle = "#1d2418"; ctx.fillRect(80 + len - 16, bodyTop, 16, bodyH);
+      ctx.fillStyle = "#1d2418"; ctx.font = "bold 14px sans-serif";
+      ctx.fillText("FRONT", 80 + len - 70, bodyTop + 38);
+      ctx.fillText("REAR", 92, bodyTop + 38);
+      ctx.fillStyle = "#222";
+      ctx.beginPath(); ctx.arc(80 + len * 0.38, ground - 18, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#f4f1ea"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#ced4da";
+      ctx.beginPath(); ctx.arc(80 + len * 0.38, ground - 18, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#2b2b2b"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(80 + len, bodyTop + 32); ctx.lineTo(80 + len + 48, bodyTop + 32); ctx.stroke();
+      ctx.fillStyle = "#ffe066"; ctx.strokeStyle = "#1d2418"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(80 + len, bodyTop + 32, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(80, bodyTop - 18); ctx.lineTo(80 + len, bodyTop - 18); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(80, bodyTop - 26); ctx.lineTo(80, bodyTop - 10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(80 + len, bodyTop - 26); ctx.lineTo(80 + len, bodyTop - 10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(58, bodyBottom); ctx.lineTo(58, ground); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(50, bodyBottom); ctx.lineTo(66, bodyBottom); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(50, ground); ctx.lineTo(66, ground); ctx.stroke();
+      ctx.fillStyle = "#ffe066"; ctx.strokeStyle = "#1d2418";
+      ctx.beginPath(); ctx.arc(58, bodyBottom + gapPx / 2, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff8e8"; ctx.font = "18px sans-serif";
+      ctx.fillText(`${inches.toFixed(2)} in  =  ${(inches * 25.4).toFixed(1)} mm`, 80, 36);
+      ctx.fillText(`gap ${(gapMm / 25.4).toFixed(2)} in / ${gapMm} mm`, 80, ground + 26);
+      document.getElementById("out").textContent =
+        `${inches.toFixed(2)} in × 25.4 = ${(inches * 25.4).toFixed(1)} mm. Clearance ${gapMm} mm = ${(gapMm / 25.4).toFixed(2)} in.`;
+    }
+    canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
+    canvas.addEventListener("pointermove", (e) => {
+      if (!e.buttons) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      if (x < 74) gapMm = Math.round(Math.max(6, Math.min(32, (236 - y - 12) / 1.5)));
+      else inches = Math.max(5.5, Math.min(9, (x - 80 - 110) / 42));
       draw();
-    </script>
-  </body>
+    });
+    document.getElementById("check").onclick = () => {
+      const guess = Number(document.getElementById("guess").value);
+      const actual = 7.25 * 25.4;
+      document.getElementById("result").innerHTML = Math.abs(guess - actual) < 0.15
+        ? `<span class="ok">Correct: 7.25 × 25.4 = ${actual.toFixed(1)} mm</span>`
+        : `<span class="bad">Not yet. Multiply 7.25 by 25.4.</span>`;
+    };
+    draw();
+  </script>
+</body>
 </html>

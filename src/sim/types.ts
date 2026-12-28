@@ -206,6 +206,8 @@ export interface RobotState {
   heightIn: number;
   lastPopChance: number;
   lastPopReason: string;
+  lastPopX: number;
+  lastPopY: number;
 }
 
 export interface ScoreEvent {

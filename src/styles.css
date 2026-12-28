@@ -688,8 +688,29 @@ button.selected, button.active {
   align-items: center;
 }
 
-.motor-gauges meter {
-  width: 100%;
+.motor-bar {
+  position: relative;
+  height: 18px;
+  background: #14110d;
+  border: 1px solid #8a6232;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.motor-bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ffe066;
+}
+.motor-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0;
 }
 
 .hint-target { cursor: help; }

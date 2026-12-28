@@ -365,6 +365,8 @@ export class ArenaRenderer {
         heightIn: cfg.heightIn,
         lastPopChance: 0,
         lastPopReason: "",
+        lastPopX: 0,
+        lastPopY: 0,
       };
       this.drawRobot(fake);
       if (selected?.kind === "robot" && selected.index === index) {
@@ -501,15 +503,28 @@ export class ArenaRenderer {
       this.drawRigidArm(robot, pose);
     });
     if (robot.lastPopChance > 0 || robot.lastPopReason) {
-      const why =
+      const ctx = this.ctx;
+      this.worldSpace(() => {
+        ctx.strokeStyle = robot.lastPopReason === "needs-brace" ? "#ffa8a8" : "#ffe066";
+        ctx.lineWidth = 0.008;
+        ctx.beginPath();
+        ctx.arc(robot.lastPopX, robot.lastPopY, 0.05, 0, Math.PI * 2);
+        ctx.stroke();
+        if (robot.lastPopReason !== "needs-brace") {
+          ctx.strokeStyle = "#fff3bf";
+          ctx.beginPath();
+          ctx.moveTo(pose.tipX, pose.tipY);
+          ctx.lineTo(robot.lastPopX, robot.lastPopY);
+          ctx.stroke();
+        }
+      });
+      const cue =
         robot.lastPopReason === "needs-brace"
-          ? "needs brace"
+          ? "No brace"
           : robot.lastPopReason === "poke-center"
-            ? `poke ${Math.round(robot.lastPopChance * 100)}%`
-            : robot.lastPopChance > 0
-              ? `pop ${Math.round(robot.lastPopChance * 100)}%`
-              : "";
-      if (why) this.drawScreenLabel(why, robot.x, robot.y + robot.width * 0.85 + robot.index * 0.012, "#fff3bf");
+            ? `Poke ${Math.round(robot.lastPopChance * 100)}%`
+            : `Brace · ${Math.round(robot.lastPopChance * 100)}%`;
+      this.drawScreenLabel(cue, robot.lastPopX, robot.lastPopY - 0.11, robot.lastPopReason === "needs-brace" ? "#ffa8a8" : "#fff3bf");
     }
   }
 

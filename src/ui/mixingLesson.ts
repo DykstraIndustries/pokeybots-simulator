@@ -1,6 +1,4 @@
 import {
-  DRIVE_ACCEL_PER_S,
-  DRIVE_DECEL_PER_S,
   MAX_SPEED,
   SIM_DT,
   STICK_DEADBAND,
@@ -26,7 +24,6 @@ export class MixingLesson {
   private throttle = 0;
   private turn = 0;
   private aux = false;
-  private showSlew = true;
   private deadband = STICK_DEADBAND;
   private turnProportion = 1;
   private tankCompare = false;
@@ -103,8 +100,8 @@ export class MixingLesson {
               </label>
             </div>
             <div class="motor-gauges">
-              <div><span>Left motor</span><meter id="ls" min="-255" max="255"></meter><strong id="lsv">0</strong></div>
-              <div><span>Right motor</span><meter id="rs" min="-255" max="255"></meter><strong id="rsv">0</strong></div>
+              <div><span>Left motor</span><div class="motor-bar" id="ls"><i></i></div><strong id="lsv">0</strong></div>
+              <div><span>Right motor</span><div class="motor-bar" id="rs"><i></i></div><strong id="rsv">0</strong></div>
             </div>
             <button data-reset-preview>Reset preview</button>
           </div>
@@ -114,7 +111,6 @@ export class MixingLesson {
             <p class="builder-hint">Drag the pad or use WASD. The gold ring is the stick deadband.</p>
             <div class="sandbox-toolbar">
               <button data-aux>Precision 40%</button>
-              <button data-slew class="selected">Show Firmware Slew</button>
               <button data-predict>Predict Then Check</button>
               <button data-chart>PWM Strip Chart</button>
               <button data-tank>Compare tank drive</button>
@@ -159,10 +155,6 @@ export class MixingLesson {
       if (note) note.textContent = this.aux
         ? "Precision on: both motors run at 40% of the mixed PWM."
         : "Precision off. Turn it on to slow the drive to 40% of full PWM.";
-    });
-    this.root.querySelector("[data-slew]")!.addEventListener("click", () => {
-      this.showSlew = !this.showSlew;
-      this.root.querySelector("[data-slew]")!.classList.toggle("selected", this.showSlew);
     });
     this.root.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((btn) => {
       btn.addEventListener("click", () => this.applyPreset(btn.dataset.preset as PresetId));
@@ -329,11 +321,9 @@ export class MixingLesson {
     this.tankLeft = Math.round(stickToUnits(this.throttle));
     this.tankRight = Math.round(stickToUnits(this.turn));
     const target = { left: breakdown.left, right: breakdown.right };
-    if (this.showSlew) this.motors = slewMotors(this.motors, target, dt || SIM_DT, "firmware");
-    else this.motors = { ...target };
+    this.motors = slewMotors(this.motors, target, dt || SIM_DT, "firmware");
     const tankTarget = { left: this.tankLeft, right: this.tankRight };
-    if (this.showSlew) this.tankMotors = slewMotors(this.tankMotors, tankTarget, dt || SIM_DT, "firmware");
-    else this.tankMotors = { ...tankTarget };
+    this.tankMotors = slewMotors(this.tankMotors, tankTarget, dt || SIM_DT, "firmware");
 
     const left = this.motors.left / STICK_MAX;
     const right = this.motors.right / STICK_MAX;
@@ -395,9 +385,7 @@ export class MixingLesson {
           ? `Scale both by ${STICK_MAX}/${Math.round(b.peak)} = ${b.scale.toFixed(3)} so turning stays smooth at full throttle`
           : `Peak ${Math.round(b.peak)} ≤ 255, no proportional scale`,
         b.aux ? `Precision × ${b.auxScale.toFixed(2)}` : "Precision off",
-        `Target motors  L ${Math.round(b.left)}   R ${Math.round(b.right)}`,
-        `Slew  accel ${DRIVE_ACCEL_PER_S}/s (0→full in 0.4 s), decel ${DRIVE_DECEL_PER_S}/s, reverse passes through 0`,
-        `Slewed motors  L ${Math.round(this.motors.left)}   R ${Math.round(this.motors.right)}`,
+        `Motors  L ${Math.round(this.motors.left)}   R ${Math.round(this.motors.right)}`,
       ].join("\n");
     }
     if (hideAnswer) {
@@ -410,9 +398,14 @@ export class MixingLesson {
   }
 
   private setMeter(meterId: string, valueId: string, value: number): void {
-    const meter = this.root.querySelector(`#${meterId}`) as HTMLMeterElement | null;
+    const bar = this.root.querySelector(`#${meterId} i`) as HTMLElement | null;
     const label = this.root.querySelector(`#${valueId}`);
-    if (meter) meter.value = value;
+    if (bar) {
+      const mag = Math.min(50, (Math.abs(value) / 255) * 50);
+      bar.style.width = `${mag}%`;
+      bar.style.left = value >= 0 ? "50%" : `${50 - mag}%`;
+      bar.style.background = value >= 0 ? "#2f9e44" : "#e03131";
+    }
     if (label) label.textContent = String(Math.round(value));
   }
 
@@ -559,13 +552,28 @@ export class MixingLesson {
     ctx.lineWidth = 3;
     ctx.fillRect(-42, -28, 84, 56);
     ctx.strokeRect(-42, -28, 84, 56);
+    ctx.fillStyle = "#1d2418";
+    ctx.fillRect(32, -28, 10, 56);
     ctx.fillStyle = "#222";
     ctx.beginPath();
-    ctx.arc(-8, -36, 14, 0, Math.PI * 2);
-    ctx.arc(-8, 36, 14, 0, Math.PI * 2);
+    ctx.arc(-8, -38, 16, 0, Math.PI * 2);
+    ctx.arc(-8, 38, 16, 0, Math.PI * 2);
     ctx.fill();
-    this.drawWheelArrow(ctx, -8, -36, left);
-    this.drawWheelArrow(ctx, -8, 36, right);
+    ctx.strokeStyle = "#f4f1ea";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(-8, -38, 16, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-8, 38, 16, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#ced4da";
+    ctx.beginPath();
+    ctx.arc(-8, -38, 6, 0, Math.PI * 2);
+    ctx.arc(-8, 38, 6, 0, Math.PI * 2);
+    ctx.fill();
+    this.drawWheelArrow(ctx, -8, -38, left);
+    this.drawWheelArrow(ctx, -8, 38, right);
     ctx.restore();
     ctx.fillStyle = "#fff8e8";
     ctx.font = "18px sans-serif";

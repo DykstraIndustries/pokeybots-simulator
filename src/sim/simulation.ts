@@ -91,6 +91,8 @@ interface InternalRobot {
   popLock: Set<string>;
   lastPopChance: number;
   lastPopReason: string;
+  lastPopX: number;
+  lastPopY: number;
   snagged: boolean;
   snagTime: number;
   armBlocked: boolean;
@@ -422,6 +424,8 @@ export class Simulation {
       popLock: new Set<string>(),
       lastPopChance: 0,
       lastPopReason: "",
+      lastPopX: 0,
+      lastPopY: 0,
       snagged: false,
       snagTime: 0,
       armBlocked: false,
@@ -507,6 +511,8 @@ export class Simulation {
       heightIn: inner.cfg.heightIn,
       lastPopChance: inner.lastPopChance,
       lastPopReason: inner.lastPopReason,
+      lastPopX: inner.lastPopX,
+      lastPopY: inner.lastPopY,
     };
   }
 
@@ -818,6 +824,8 @@ export class Simulation {
         });
         inner.lastPopChance = chance.chance;
         inner.lastPopReason = chance.reason;
+        inner.lastPopX = balloon.x;
+        inner.lastPopY = balloon.y;
         if (!this.qualification) {
           if (!chance.canPop) {
             inner.popLock.add(balloon.id);

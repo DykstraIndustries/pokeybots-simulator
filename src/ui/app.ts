@@ -996,7 +996,7 @@ export class App {
     const easeCard = document.createElement("div");
     easeCard.className = "ease-preview";
     easeCard.innerHTML = `
-      <canvas id="ease-view" width="520" height="160"></canvas>
+      <canvas id="ease-view" width="520" height="200"></canvas>
       <p id="ease-note"></p>
       <canvas id="weapon-view" width="520" height="180"></canvas>
     `;
@@ -1008,37 +1008,46 @@ export class App {
       ctx.fillStyle = "#3f8f3a";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const drawBalloon = (x: number, label: string, tough: boolean) => {
-        ctx.fillStyle = tough ? "#c92a2a" : "#ffa8a8";
+        ctx.fillStyle = tough ? "#c92a2a" : "#ffc9c9";
         ctx.beginPath();
-        ctx.arc(x, 78, tough ? 36 : 42, 0, Math.PI * 2);
+        ctx.ellipse(x, 86, tough ? 34 : 42, tough ? 38 : 48, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = tough ? "#5c1a1a" : "#fff";
-        ctx.lineWidth = tough ? 6 : 2;
+        ctx.strokeStyle = tough ? "#5c1a1a" : "#fff5f5";
+        ctx.lineWidth = tough ? 7 : 2;
         ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.beginPath();
+        ctx.ellipse(x - 12, 70, 8, 12, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = tough ? "#5c1a1a" : "#c92a2a";
+        ctx.beginPath();
+        ctx.moveTo(x - 6, 86 + (tough ? 38 : 48));
+        ctx.lineTo(x + 6, 86 + (tough ? 38 : 48));
+        ctx.lineTo(x, 86 + (tough ? 46 : 56));
+        ctx.fill();
         ctx.fillStyle = "#fff8e8";
         ctx.font = "16px sans-serif";
-        ctx.fillText(label, x - 48, 140);
+        ctx.fillText(label, x - 52, 172);
       };
+      const easyOn = s.popEase >= 0.5;
+      const toughOn = s.popEase < 0.5;
+      ctx.globalAlpha = easyOn ? 1 : 0.38;
       drawBalloon(130, "Easy balloon", false);
+      ctx.globalAlpha = toughOn ? 1 : 0.38;
       drawBalloon(380, "Tough balloon", true);
-      const markerX = 80 + s.popEase * 360;
-      ctx.fillStyle = "#ffe066";
-      ctx.fillRect(80, 18, 360, 8);
-      ctx.beginPath();
-      ctx.arc(markerX, 22, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = s.popEase >= 0.5 ? "rgba(255,248,232,0.0)" : "rgba(20,16,12,0.28)";
-      ctx.fillRect(70, 40, 120, 90);
-      ctx.fillStyle = s.popEase < 0.5 ? "rgba(255,248,232,0.0)" : "rgba(20,16,12,0.28)";
-      ctx.fillRect(320, 40, 120, 90);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(easyOn ? 68 : 322, 28, 124, 124);
+      ctx.fillStyle = "#fff8e8";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(easyOn ? "Emphasized" : "", 92, 20);
+      ctx.fillText(toughOn ? "Emphasized" : "", 344, 20);
       const note = card.querySelector("#ease-note");
       if (note) {
-        note.textContent =
-          s.popEase >= 0.66
-            ? "Pop ease is high: balloons act more like the easy picture."
-            : s.popEase <= 0.33
-              ? "Pop ease is low: balloons act more like the tough picture."
-              : "Pop ease is in the middle: between the easy and tough pictures.";
+        note.textContent = easyOn
+          ? `Pop ease ${s.popEase.toFixed(2)}: the easy balloon is emphasized.`
+          : `Pop ease ${s.popEase.toFixed(2)}: the tough balloon is emphasized.`;
       }
       const weapon = card.querySelector("#weapon-view") as HTMLCanvasElement;
       const wctx = weapon.getContext("2d");

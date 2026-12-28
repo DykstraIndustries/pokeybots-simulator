@@ -33,7 +33,7 @@
       <div class="grid">
         <div class="card">
           <h2>Live arm preview</h2>
-          <canvas id="arm" width="420" height="240"></canvas>
+          <canvas id="arm" width="420" height="320"></canvas>
           <label>pot <span id="potv">0</span></label>
           <input id="pot" type="range" min="0" max="255" value="0" />
           <p id="eq"></p>
@@ -83,16 +83,46 @@
         const canvas = document.getElementById("arm");
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#3f8f3a"; ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.save(); ctx.translate(120, 140);
+        ctx.save(); ctx.translate(150, 168);
+        ctx.strokeStyle = "rgba(255,224,102,0.95)"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(50, 0, 96, -Math.PI/2, Math.PI/2); ctx.stroke();
+        [[0, -Math.PI/2], [90, 0], [180, Math.PI/2]].forEach(([deg, radMark]) => {
+          ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(50 + Math.cos(radMark) * 86, Math.sin(radMark) * 86);
+          ctx.lineTo(50 + Math.cos(radMark) * 108, Math.sin(radMark) * 108);
+          ctx.stroke();
+          ctx.fillStyle = "#fff8e8"; ctx.font = "bold 14px sans-serif";
+          const x = 50 + Math.cos(radMark) * 96;
+          const y = Math.sin(radMark) * 96;
+          ctx.fillText(`${deg}°`, x + (deg === 90 ? 10 : -8), y + (deg === 0 ? -8 : deg === 180 ? 18 : 4));
+        });
         ctx.fillStyle = "#f4f1ea"; ctx.fillRect(-50,-28,100,56);
+        ctx.strokeStyle = "#1d2418"; ctx.lineWidth = 3; ctx.strokeRect(-50,-28,100,56);
+        ctx.fillStyle = "#1d2418"; ctx.fillRect(40,-28,10,56);
+        ctx.fillStyle = "#1d2418"; ctx.font = "bold 12px sans-serif"; ctx.fillText("FRONT", -18, 4);
         ctx.fillStyle = "#222";
-        ctx.beginPath(); ctx.arc(-8,-36,12,0,Math.PI*2); ctx.arc(-8,36,12,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-8,-38,14,0,Math.PI*2); ctx.arc(-8,38,14,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle = "#f4f1ea"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(-8,-38,14,0,Math.PI*2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-8,38,14,0,Math.PI*2); ctx.stroke();
         const rad = (-90 + arm) * Math.PI / 180;
-        ctx.strokeStyle = "#222"; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(50,0); ctx.lineTo(50+Math.cos(rad)*90, Math.sin(rad)*90); ctx.stroke();
+        ctx.strokeStyle = "#222"; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(50,0); ctx.lineTo(50+Math.cos(rad)*92, Math.sin(rad)*92); ctx.stroke();
+        ctx.fillStyle = "#d8dde6";
+        ctx.beginPath(); ctx.arc(50+Math.cos(rad)*92, Math.sin(rad)*92, 7, 0, Math.PI*2); ctx.fill();
         ctx.restore();
       }
       document.getElementById("pot").oninput = () => draw();
+      let sweep = 0;
+      function playSweep() {
+        sweep += 4;
+        if (sweep <= 255) {
+          document.getElementById("pot").value = String(sweep);
+          draw();
+          requestAnimationFrame(playSweep);
+        }
+      }
       document.getElementById("run").onclick = () => {
         try {
           const pot = Number(document.getElementById("pot").value);
@@ -117,7 +147,7 @@
           document.getElementById("codeout").textContent = String(err.message || err);
         }
       };
-      draw();
+      playSweep();
     </script>
   </body>
 </html>
