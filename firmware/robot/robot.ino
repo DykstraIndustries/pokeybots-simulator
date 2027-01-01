@@ -1,4 +1,4 @@
-// robot.ino - PokeyBots robot firmware for the Rev E.1a carrier (XIAO ESP32-C3).
+// robot.ino - PokeyBots robot firmware for the XIAO ESP32-C3 carriers (see BOARD_PROFILE).
 //
 // Modules (all non-blocking, called from loop()):
 //   link    - ESP-NOW from the paired remote (and the ref box, if enabled) -> ControlState
@@ -42,7 +42,7 @@ static uint32_t g_last_tick = 0, g_last_telem = 0;
 static uint32_t g_btn_down_since = 0;
 static bool     g_btn_was_down = false;
 #endif
-static uint32_t g_sleep_at = 0;     // non-zero: deep sleep scheduled at this millis()
+static uint32_t g_park_since = 0;   // non-zero: parking before deep sleep started at this millis()
 #if USB_PAIR_ENABLED
 static bool     g_usb_hold = false; // a host is pairing us over USB: outputs held off until the time below
 static uint32_t g_usb_hold_until = 0;
@@ -157,15 +157,22 @@ void loop() {
 #else
   const bool pairing_now = link_pairing_active(now) || pair_uart_busy();
 #endif
-  if (battery_sleep_requested() && !pairing_now) {
-    if (g_sleep_at == 0) {
-      g_sleep_at = now + LOWBATT_SLEEP_DELAY_MS;
-      DBG("[batt] cut latched: sleeping in %d ms unless pairing\n", LOWBATT_SLEEP_DELAY_MS);
+  // Deep sleep: motors already stopped and servos parked by the cut. Wait for the
+  // park move with millis(), then sleep. Never while USB or J7 pairing is active.
+  if (pairing_now) {
+    g_park_since = 0;
+  } else if (battery_sleep_requested(now)) {
+    if (g_park_since == 0) {
+      drive_stop_now(false);
+      g_park_since = now;
+      DBG("[batt] %u mV: park, then deep sleep in %d ms unless pairing\n",
+          battery_mv(), LOWBATT_PARK_SETTLE_MS);
+    } else if ((now - g_park_since) >= LOWBATT_PARK_SETTLE_MS) {
+      enter_deep_sleep();
     }
-  } else if (pairing_now) {
-    g_sleep_at = 0;   // never sleep while USB or J7 pairing is active
+  } else {
+    g_park_since = 0;
   }
-  if (g_sleep_at != 0 && (int32_t)(now - g_sleep_at) >= 0) enter_deep_sleep();
 
 #if UART_PAIR_ENABLED
   {

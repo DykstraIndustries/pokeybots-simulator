@@ -147,8 +147,8 @@ to outputs, and an absent expander just makes the write fail quietly.
 
 | Define | Default | Meaning |
 |---|---|---|
-| robot `BOARD_PROFILE` | `BOARD_REV_E` | `BOARD_REV_E`, `BOARD_REV_E2`, `BOARD_ROBOT_R1` |
-| robot `UART_PAIR_ENABLED` | = `BOARD_HAS_UART_PAIR` | 0 on Rev E, 1 on E.2 / r1 |
+| robot `BOARD_PROFILE` | `BOARD_REV_E` | `BOARD_REV_E`, `BOARD_REV_E2`, `BOARD_ROBOT_R1`, `BOARD_ROBOT_R2` |
+| robot `UART_PAIR_ENABLED` | = `BOARD_HAS_UART_PAIR` | 0 on Rev E, 1 on E.2 / r1 / Rev 2.0c |
 | robot `STATUS_PIXEL_ENABLED` | 0 | optional single WS2812 on GPIO9; with it on, the BOOT pairing button is not read |
 | remote `REMOTE_UART_PAIR_ENABLED` | 0 | provisional |
 | ref `REF_UART_PAIR_ENABLED` | 0 | provisional |

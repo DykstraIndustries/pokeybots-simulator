@@ -46,6 +46,7 @@ document.getElementById("flash").addEventListener("click", async () => {
     log("WebSerial needs Chrome or Edge.");
     return;
   }
+  // Folder names match flasher/firmware/: robot-r2, robot-r1, robot-rev-e2, robot-rev-e, ...
   const folder = targetEl.value;
   const erase = document.getElementById("erase").checked;
   let transport;

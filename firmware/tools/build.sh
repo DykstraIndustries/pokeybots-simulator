@@ -11,7 +11,7 @@ for f in protocol.h usbpair.h pairing.h pairing.cpp status_rgb.h wdt.h; do
     fi
   done
 done
-for prof in BOARD_REV_E BOARD_REV_E2 BOARD_ROBOT_R1; do
+for prof in BOARD_REV_E BOARD_REV_E2 BOARD_ROBOT_R1 BOARD_ROBOT_R2; do
   echo "== robot $prof =="
   arduino-cli compile --fqbn "$FQBN" --warnings all \
     --build-property "compiler.cpp.extra_flags=-DARDUINO_USB_CDC_ON_BOOT=1 -DBOARD_PROFILE=$prof" \

@@ -2,7 +2,7 @@
 
 Three Arduino sketches for the Seeed XIAO ESP32-C3. Protocol **v2** (`PROTO_VERSION` 2). New behaviour is summarised in `FIRMWARE_NOTES.md`. Browser flash/config lives in `../flasher/`.
 
-- `robot/`: runs on the robot (Rev E / E.2 / r1 profiles: DRV8833 with 2 DC motors, 3 servo headers, VBAT/2 on A1)
+- `robot/`: runs on the robot (Rev E / E.2 / r1 / Rev 2.0c profiles: DRV8833 with 2 DC motors, 3 servo headers, VBAT/2 on A1)
 - `controller/`: handheld controller rev 0.6a (USB-C power, MODE slide, J7 pairing, WS2812B). Folder was `remote/`.
 - `ref/`: referee board rev 0.3 with J7 mux pairing and fail-safe E-STOP.
 
@@ -48,21 +48,31 @@ firmware/
 `robot/config.h` picks the robot carrier with `BOARD_PROFILE` (or `-DBOARD_PROFILE=...` on the
 compiler command line). Everything else in the robot firmware is board-agnostic.
 
-| | `BOARD_REV_E` (default) | `BOARD_REV_E2` | `BOARD_ROBOT_R1` |
-|---|---|---|---|
-| Board | Rev E / E.1 / E.1a test board | Rev E.2 | Robot Rev 1.0 |
-| Motor A AIN1 / AIN2 | GPIO4 / GPIO5 | GPIO4 / GPIO5 | GPIO4 / GPIO5 |
-| Motor B BIN1 / BIN2 | GPIO10 / **GPIO20** | GPIO10 / **GPIO6** | GPIO10 / **GPIO6** |
-| Servo S1 / S2 | GPIO2 / GPIO8 | GPIO2 / GPIO8 | GPIO2 / GPIO8 |
-| Servo S3 | **GPIO21** | **GPIO7** | **GPIO7** |
-| VBAT/2 | GPIO3 | GPIO3 | GPIO3 |
-| J7 serial pairing (UART1) | none | TX GPIO21, RX GPIO20 | TX GPIO21, RX GPIO20 |
-| Status pixel (optional, off) | none | GPIO9 | GPIO9 |
+| | `BOARD_REV_E` (default) | `BOARD_REV_E2` | `BOARD_ROBOT_R1` | `BOARD_ROBOT_R2` |
+|---|---|---|---|---|
+| Board | Rev E / E.1 / E.1a test board | Rev E.2 | Robot Rev 1.0 | Robot Rev 2.0c |
+| Motor A AIN1 / AIN2 | GPIO4 / GPIO5 | GPIO4 / GPIO5 | GPIO4 / GPIO5 | GPIO4 / GPIO5 |
+| Motor B BIN1 / BIN2 | GPIO10 / **GPIO20** | GPIO10 / **GPIO6** | GPIO10 / **GPIO6** | GPIO10 / **GPIO6** |
+| Servo S1 / S2 | GPIO2 / GPIO8 | GPIO2 / GPIO8 | GPIO2 / GPIO8 | **GPIO7** / GPIO8 |
+| Servo S3 | **GPIO21** | **GPIO7** | **GPIO7** | **GPIO2** |
+| VBAT/2 | GPIO3 | GPIO3 | GPIO3 | GPIO3 |
+| J7 serial pairing (UART1) | none | TX GPIO21, RX GPIO20 | TX GPIO21, RX GPIO20 | TX GPIO21, RX GPIO20 |
+| Status pixel | none | GPIO9 | GPIO9 | GPIO9 |
 
 Rev E, E.1 and E.1a have the same electrical pin map (E.1 moved C5, E.1a is paste-only); the
 Rev E profile matches it. Robot r1.0 has the same circuit and pin map as Rev E.2
 (`/workspace/kicad/robot_r1.0/DESIGN.md`, "No firmware pin change from Rev E.2"), so the two
-profiles share one pin block and differ only in `BOARD_NAME`. `tools/build.sh` builds all three.
+profiles share one pin block and differ only in `BOARD_NAME`. Robot Rev 2.0c keeps the r1
+motors, VBAT, J7 and pixel, and swaps S1 and S3: S1 (ARM) is GPIO7, S3 is GPIO2. S1 is still
+the ARM / poke servo. `tools/build.sh` builds all four profiles.
+
+Rev 2.0c hardware notes: the DRV8833 is onboard, and its nSLEEP/EEP has a hardware power-on
+delay of about 0.4-0.6 s, so the motors do not respond right after power-on. That is expected;
+`drive_init_pins_safe()` stays first. Motors connect through the J2 screw terminal (MA1, MA2,
+MB1, MB2). J7 TX and RX have onboard 1k series resistors. The J7 header, left to right, is
+GND, RX, TX, 3V3, then SERVO 3, SERVO 2, SERVO 1, each as G, +, S. DW01A cell protection is
+the hardware backup; firmware cut and sleep are the first line. GPIO2 is a strap pin, so every
+servo, S3 included, stays silent until `SERVO_START_DELAY_MS`.
 Static asserts refuse a build with a pin used twice, a pin that is not a XIAO ESP32-C3 GPIO, a
 VBAT pin outside ADC1, or UART pairing / the pixel on a board that lacks that hardware.
 
@@ -70,9 +80,15 @@ On E.2 / r1, GPIO9 is the WS2812B pixel (BOOT strap, no pull-down, idles high at
 pairing button is the same BOOT button; with `STATUS_PIXEL_ENABLED 1` the button is not read.
 The pixel is not driven until 500 ms after boot.
 
-Battery: `VBAT_CUT_MV` 3300 and `VBAT_SLEEP_MV` 3200 match r1's suggested cuts (stop at about
-3.3 V, deep sleep at about 3.2 V). The default `LOWBATT_MODE` is `LOWBATT_WARN_THEN_CUT`, so
-deep sleep only happens with `LOWBATT_CUT_AND_SLEEP`. Defaults were not changed.
+Battery, every profile: `VBAT_CUT_MV` 3300 stops the motors and parks the servos. The cut
+latches until power cycle. After a valid cell has been seen, a reading below
+`VBAT_PRESENT_MIN_MV` counts as low. Deep sleep (`LOWBATT_CUT_AND_SLEEP`) waits until the
+filtered VBAT/2 reading reaches `VBAT_SLEEP_MV` 3200, debounced by `VBAT_SETTLE_MS` and
+`VBAT_FILTER_MS` so motor sag cannot trip it. Before sleep the motors stop, the servos park,
+and the firmware waits `LOWBATT_PARK_SETTLE_MS` (1500 ms) with `millis()`, not `delay()`.
+Sleep never starts while USB or J7 pairing is active. If the cell stays latched in cut above
+3200 mV, the robot sleeps after `LOWBATT_CUT_TIMEOUT_MS` (60 s) so a stopped robot does not
+keep draining the cell. On Rev 2.0c, DW01A is the hardware backup.
 
 Drive (DRV8833 IN/IN, sign-magnitude): PWM on one IN, the other IN is the direction level.
 Forward is fast decay (drive / coast), reverse is slow decay (drive / brake). This uses 2 motor +

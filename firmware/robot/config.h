@@ -36,9 +36,12 @@
 //   BOARD_REV_E2    Rev E.2: BIN2 -> GPIO6, S3 -> GPIO7, J7 serial header on GPIO21/20, LED on GPIO9.
 //   BOARD_ROBOT_R1  Robot Rev 1.0: same circuit and pin map as Rev E.2 (r1 DESIGN.md R1), so it
 //                   shares the E.2 profile.
+//   BOARD_ROBOT_R2  Robot Rev 2.0c: same motors, VBAT, J7 and pixel as r1. S1 and S3 swap:
+//                   S1 (ARM) = GPIO7, S3 = GPIO2.
 #define BOARD_REV_E     1
 #define BOARD_REV_E2    2
 #define BOARD_ROBOT_R1  3
+#define BOARD_ROBOT_R2  4
 #ifndef BOARD_PROFILE
 #define BOARD_PROFILE BOARD_REV_E
 #endif
@@ -46,6 +49,7 @@
 #if BOARD_PROFILE == BOARD_REV_E
   #define BOARD_NAME "Rev E"
   #define MOTOR_B_DIR_PIN 20   // D7 / GPIO20 (U0RXD): plain DIR pin
+  #define SERVO1_PIN      2    // D0 / GPIO2 - ARM
   #define SERVO3_PIN      21   // D6 / GPIO21 (U0TXD): carries the ROM boot log, a servo here twitches at reset
   #define BOARD_HAS_UART_PAIR 0   // no serial header; GPIO20/21 are motor B DIR and S3
   #define BOARD_HAS_PIXEL     0   // no LED on this board
@@ -56,11 +60,26 @@
     #define BOARD_NAME "Robot r1.0"
   #endif
   #define MOTOR_B_DIR_PIN 6    // D4 / GPIO6
+  #define SERVO1_PIN      2    // D0 / GPIO2 - ARM
   #define SERVO3_PIN      7    // D5 / GPIO7
   #define BOARD_HAS_UART_PAIR 1   // J7: TX GPIO21, RX GPIO20 (UART1 via the GPIO matrix)
   #define BOARD_HAS_PIXEL     1   // WS2812B-2020 on GPIO9 (D9), 330 ohm, no pull-down
+#elif BOARD_PROFILE == BOARD_ROBOT_R2
+  #define BOARD_NAME "Robot Rev 2.0c"
+  // Rev 2.0c hardware (owner / hardware designer):
+  //   DRV8833 is onboard. nSLEEP/EEP has a hardware power-on delay of about 0.4-0.6 s, so the
+  //   motors do not respond right after power-on. That is expected. drive_init_pins_safe() stays first.
+  //   Motors connect through the J2 screw terminal: MA1, MA2, MB1, MB2.
+  //   J7 TX and RX have onboard 1k series resistors.
+  //   J7 header, left to right: GND, RX, TX, 3V3, then SERVO 3, SERVO 2, SERVO 1, each as G, +, S.
+  //   DW01A cell protection is the hardware backup. Firmware low-battery cut and sleep are the first line.
+  #define MOTOR_B_DIR_PIN 6    // D4 / GPIO6 BIN2
+  #define SERVO1_PIN      7    // D5 / GPIO7 - ARM / poke (swapped with S3 vs r1)
+  #define SERVO3_PIN      2    // D0 / GPIO2 - strap pin; no pulses until SERVO_START_DELAY_MS
+  #define BOARD_HAS_UART_PAIR 1   // J7: TX GPIO21 (D6), RX GPIO20 (D7), 1k series
+  #define BOARD_HAS_PIXEL     1   // WS2812B on GPIO9 (D9)
 #else
-  #error "BOARD_PROFILE must be BOARD_REV_E, BOARD_REV_E2 or BOARD_ROBOT_R1"
+  #error "BOARD_PROFILE must be BOARD_REV_E, BOARD_REV_E2, BOARD_ROBOT_R1 or BOARD_ROBOT_R2"
 #endif
 
 // ---------------------------------------------------------------- pins
@@ -75,24 +94,25 @@
 #define MOTOR_B_PWM_PIN 10
 
 // Servo headers. S1/S2 are strap pins with 10k pull-ups (fine for servo PWM).
-// No servo pulses are sent for SERVO_START_DELAY_MS after boot.
-#define SERVO1_PIN 2    // D0  - ARM (default)
+// No servo pulses are sent for SERVO_START_DELAY_MS after boot, including S3 on GPIO2 (R2).
+// SERVO1_PIN: profile (Rev E / E.2 / r1: GPIO2, R2: GPIO7). S1 stays the ARM / poke servo.
 #define SERVO2_PIN 8    // D8
-// SERVO3_PIN: profile (Rev E: GPIO21, E.2/r1: GPIO7)
+// SERVO3_PIN: profile (Rev E: GPIO21, E.2/r1: GPIO7, R2: GPIO2)
 
 // Battery: VBAT/2 via 100k/100k + 10 uF (R10/R11, C6) on A1 (GPIO3, ADC1).
 #define VBAT_PIN 3
 
-// Serial-pairing UART (J7 on E.2 / r1), UART1. Off on Rev E.
+// Serial-pairing UART (J7 on E.2 / r1 / Rev 2.0c), UART1. Off on Rev E.
+// Rev 2.0c J7, left to right: GND, RX, TX, 3V3. TX and RX have onboard 1k series resistors.
 #ifndef UART_PAIR_ENABLED
 #define UART_PAIR_ENABLED BOARD_HAS_UART_PAIR
 #endif
-#define UART_PAIR_TX_PIN 21   // D6, J7 pin 2
-#define UART_PAIR_RX_PIN 20   // D7, J7 pin 3
+#define UART_PAIR_TX_PIN 21   // D6 / GPIO21
+#define UART_PAIR_RX_PIN 20   // D7 / GPIO20
 #define UART_PAIR_NO_LIVE_MS 2000   // no UART pairing within this long after the robot was LIVE
 
 // Optional status pixel: one WS2812B-2020 on GPIO9, low brightness.
-// Enabled on boards that have the LED (Rev E.2 / robot r1). Rev E has no pixel.
+// Enabled on boards that have the LED (Rev E.2 / robot r1 / Rev 2.0c). Rev E has no pixel.
 // GPIO9 is the BOOT strap: the pixel is not driven until STATUS_PIXEL_BOOT_MS after boot.
 #ifndef STATUS_PIXEL_ENABLED
 #define STATUS_PIXEL_ENABLED BOARD_HAS_PIXEL
@@ -269,13 +289,21 @@ enum LowBattMode : uint8_t {
   LOWBATT_CUT_AND_SLEEP,  // as above, then deep sleep at SLEEP (bare cells)
 };
 #define LOWBATT_MODE LOWBATT_CUT_AND_SLEEP
-#define LOWBATT_SLEEP_DELAY_MS 3000   // after a latched cut, deep-sleep unless pairing is active
+// After the cut latches, deep sleep waits for the filtered reading to reach VBAT_SLEEP_MV
+// (debounced by VBAT_SETTLE_MS and VBAT_FILTER_MS so motor sag cannot trip it). If the cell
+// stays latched in cut above that voltage, sleep anyway after this timeout so a stopped
+// robot does not keep draining the cell at about 75 mA. Pairing inhibits sleep.
+#define LOWBATT_CUT_TIMEOUT_MS 60000
+// Non-blocking wait after motors stop and servos are commanded to park, before deep sleep.
+// Park slew is 2000 us/s; 2000 us of travel takes 1 s. 1500 ms covers that plus margin.
+#define LOWBATT_PARK_SETTLE_MS 1500
 
 #define VBAT_WARN_MV   3450
-#define VBAT_CUT_MV    3300   // under load
-#define VBAT_SLEEP_MV  3200
+#define VBAT_CUT_MV    3300   // cut: stop motors and park servos (under load)
+#define VBAT_SLEEP_MV  3200   // filtered reading at or below this, debounced: deep sleep
 #define VBAT_HYST_MV   200    // warn releases at WARN + HYST/2; a cut stays latched until power cycle
 #define VBAT_FILTER_MS 2000   // must stay past a threshold this long to change state
+// On Robot Rev 2.0c the DW01A is the hardware backup. Firmware cut and sleep are the first line.
 // Below this the reading is treated as "no cell" (USB bench, SW1 off): no action.
 #define VBAT_PRESENT_MIN_MV 2500
 // Divider: R10/R11 100k/100k to A1 with C6 10 uF (carrier schematic Rev E.1a) = VBAT/2. The RC time
@@ -322,5 +350,5 @@ constexpr bool vbat_adc1() { return VBAT_PIN >= 0 && VBAT_PIN <= 4; }
 static_assert(robot_pins::unique(), "robot config.h: a GPIO pin is assigned twice (check the board profile).");
 static_assert(robot_pins::in_range(), "robot config.h: a pin is not a usable XIAO ESP32-C3 GPIO.");
 static_assert(robot_pins::vbat_adc1(), "robot config.h: VBAT_PIN must be ADC1 (GPIO0..4).");
-static_assert(!UART_PAIR_ENABLED || BOARD_HAS_UART_PAIR, "UART pairing needs a board with the J7 serial header (Rev E.2 / robot r1).");
-static_assert(!STATUS_PIXEL_ENABLED || BOARD_HAS_PIXEL, "The status pixel needs a board with the LED on GPIO9 (Rev E.2 / robot r1).");
+static_assert(!UART_PAIR_ENABLED || BOARD_HAS_UART_PAIR, "UART pairing needs a board with the J7 serial header (Rev E.2 / robot r1 / Rev 2.0c).");
+static_assert(!STATUS_PIXEL_ENABLED || BOARD_HAS_PIXEL, "The status pixel needs a board with the LED on GPIO9 (Rev E.2 / robot r1 / Rev 2.0c).");
