@@ -31,6 +31,7 @@ static void apply_cal() {
   for (uint8_t i = 0; i < 3; i++) {
     SERVOS[i].us_0deg = c.servo_us_0[i];
     SERVOS[i].us_180deg = c.servo_us_180[i];
+    SERVOS[i].park_us = c.servo_park[i];
   }
 }
 

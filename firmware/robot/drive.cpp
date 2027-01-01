@@ -45,6 +45,10 @@ static bool     s_attached = false;
 static int32_t  s_out[2] = {0, 0};      // slewed command, x1 (-255..255)
 static int32_t  s_frac[2] = {0, 0};     // sub-unit slew remainder, x1000
 static uint32_t s_last_ms = 0;
+#if MOTOR_BREAKAWAY_ENABLED
+static uint32_t s_kick_until[2] = {0, 0};
+#endif
+static bool     s_stopped[2] = {true, true};
 
 void drive_init_pins_safe() {
   for (const MotorCfg &m : MOTORS) {
@@ -97,6 +101,7 @@ static void motor_apply(const MotorCfg &m, int32_t cmd, bool idle_brake) {
   const int32_t db = fwd ? m.fwd_deadband : m.rev_deadband;
   if (mag <= db) {
     motor_stop(m, idle_brake);
+    s_stopped[(&m == &MOTORS[0]) ? 0 : 1] = true;
     return;
   }
   const int32_t min_duty = fwd ? m.fwd_min_duty : m.rev_min_duty;
@@ -107,6 +112,12 @@ static void motor_apply(const MotorCfg &m, int32_t cmd, bool idle_brake) {
   int32_t eff = min_duty + above;
   if (eff > (int32_t)DUTY_MAX) eff = DUTY_MAX;
   if (eff < 0) eff = 0;
+#if MOTOR_BREAKAWAY_ENABLED
+  const uint8_t idx = (&m == &MOTORS[0]) ? 0 : 1;
+  if (s_stopped[idx]) s_kick_until[idx] = s_last_ms + MOTOR_BREAKAWAY_MS;
+  if ((int32_t)(s_kick_until[idx] - s_last_ms) > 0 && eff < MOTOR_BREAKAWAY_DUTY) eff = MOTOR_BREAKAWAY_DUTY;
+  s_stopped[idx] = false;
+#endif
   if (fwd) motor_raw(m, false, (uint32_t)eff);
   else     motor_raw(m, true, DUTY_ON - (uint32_t)eff);   // inverted duty (255 -> 1, not quite 0)
 }
@@ -132,6 +143,7 @@ static int32_t slew_one(int i, int32_t target, uint32_t dt_ms) {
 void drive_stop_now(bool brake) {
   s_out[0] = s_out[1] = 0;
   s_frac[0] = s_frac[1] = 0;
+  s_stopped[0] = s_stopped[1] = true;
   for (const MotorCfg &m : MOTORS) motor_stop(m, brake);
 }
 

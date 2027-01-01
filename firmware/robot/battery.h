@@ -8,4 +8,4 @@ void battery_update(uint32_t now_ms);   // non-blocking; samples every VBAT_SAMP
 uint16_t battery_mv();                  // filtered, 0 = no reading yet
 BattState battery_state();
 bool battery_cut_active();              // motors must stay off, servos parked
-bool battery_sleep_requested();         // CUT_AND_SLEEP reached the sleep threshold
+bool battery_sleep_requested(uint32_t now_ms);  // sleep voltage, or cut timeout

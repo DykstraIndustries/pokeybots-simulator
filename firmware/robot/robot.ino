@@ -1,4 +1,4 @@
-// robot.ino - PokeyBots robot firmware for the Rev E.1a carrier (XIAO ESP32-C3).
+// robot.ino - PokeyBots robot firmware for the XIAO ESP32-C3 carriers (see BOARD_PROFILE).
 //
 // Modules (all non-blocking, called from loop()):
 //   link    - ESP-NOW from the paired remote (and the ref box, if enabled) -> ControlState
@@ -24,6 +24,7 @@
 #include "pixel.h"
 #include "cal.h"
 #include "serialcfg.h"
+#include "wdt.h"
 
 #if !ARDUINO_USB_CDC_ON_BOOT
 #error "Set Tools > USB CDC On Boot = Enabled. With it disabled, Serial uses UART0 on GPIO20/21 (motor B DIR and S3)."
@@ -41,11 +42,11 @@ static uint32_t g_last_tick = 0, g_last_telem = 0;
 static uint32_t g_btn_down_since = 0;
 static bool     g_btn_was_down = false;
 #endif
-static uint32_t g_sleep_at = 0;     // non-zero: deep sleep scheduled at this millis()
+static uint32_t g_park_since = 0;   // non-zero: parking before deep sleep started at this millis()
 #if USB_PAIR_ENABLED
 static bool     g_usb_hold = false; // a host is pairing us over USB: outputs held off until the time below
 static uint32_t g_usb_hold_until = 0;
-static const UsbPairHooks USB_HOOKS = {"robot", ROBOT_ID, nullptr, link_usb_set_peer, nullptr};
+static const UsbPairHooks USB_HOOKS = {"robot", ROBOT_ID, nullptr, link_usb_set_peer, nullptr, link_robot_id};
 #endif
 
 // Serial-pairing (UART) eligibility: only while the robot is in STANDBY with outputs off and has
@@ -54,7 +55,8 @@ static uint32_t g_last_live_ms = 0;
 static bool     g_live_seen = false;
 #if UART_PAIR_ENABLED
 bool uart_pair_eligible(uint32_t now) {
-  if (g_state != RS_STANDBY) return false;
+  // STANDBY and LOWBATT_CUT both have outputs off, so J7 pairing is safe in either.
+  if (g_state != RS_STANDBY && g_state != RS_LOWBATT_CUT) return false;
   if (g_out.motors_enabled) return false;
   if (g_live_seen && now - g_last_live_ms < UART_PAIR_NO_LIVE_MS) return false;
   return true;
@@ -106,9 +108,11 @@ void setup() {
   DBG("[boot] board %s\n", BOARD_NAME);
   DBG("[boot] PokeyBots robot, ROBOT_ID %d, proto v%d, failsafe %d ms\n", cal_robot_id(), PROTO_VERSION, FAILSAFE_MS);
   Serial.print("PokeyBots robot. Type HELP for TEST/CAL.\n");
+  loop_wdt_begin();
 }
 
 void loop() {
+  loop_wdt_feed();
   const uint32_t now = millis();
 
   link_poll(g_cs, now);
@@ -148,11 +152,40 @@ void loop() {
     link_send_telemetry(g_state, battery_state(), battery_mv(), g_cs, safety_telem_flags(g_cs, g_out, now));
   }
 
-  if (battery_sleep_requested() && g_sleep_at == 0) {
-    g_sleep_at = now + 300;  // let a few telemetry packets go out first
-    DBG("[batt] below %d mV: sleeping in 300 ms\n", VBAT_SLEEP_MV);
+#if USB_PAIR_ENABLED
+  const bool pairing_now = link_pairing_active(now) || g_usb_hold || pair_uart_busy() || serialcfg_hold();
+#else
+  const bool pairing_now = link_pairing_active(now) || pair_uart_busy();
+#endif
+  // Deep sleep: motors already stopped and servos parked by the cut. Wait for the
+  // park move with millis(), then sleep. Never while USB or J7 pairing is active.
+  if (pairing_now) {
+    g_park_since = 0;
+  } else if (battery_sleep_requested(now)) {
+    if (g_park_since == 0) {
+      drive_stop_now(false);
+      g_park_since = now;
+      DBG("[batt] %u mV: park, then deep sleep in %d ms unless pairing\n",
+          battery_mv(), LOWBATT_PARK_SETTLE_MS);
+    } else if ((now - g_park_since) >= LOWBATT_PARK_SETTLE_MS) {
+      enter_deep_sleep();
+    }
+  } else {
+    g_park_since = 0;
   }
-  if (g_sleep_at != 0 && (int32_t)(now - g_sleep_at) >= 0) enter_deep_sleep();
+
+#if UART_PAIR_ENABLED
+  {
+    static uint8_t last_pair = 0;
+    const uint8_t pr = pair_uart_result(now);
+    if (pr != last_pair) {
+      last_pair = pr;
+      if (pr == 1) Serial.print("[pair] J7 ok\n");
+      else if (pr == 2) Serial.print("[pair] J7 failed\n");
+      else if (pr == 3) Serial.print("[pair] J7 ok, robot id changed\n");
+    }
+  }
+#endif
 
   pixel_update(now, g_state, pair_uart_result(now),
                (g_cs.flags & CF_DESK) && !g_cs.ref_heard);

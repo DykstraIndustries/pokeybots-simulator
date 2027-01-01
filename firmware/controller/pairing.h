@@ -19,7 +19,8 @@
 //   6  mac   sender's Wi-Fi STA MAC (6 bytes)
 //   12 key   ref key, in the ref's OFFER (4 bytes), else 0
 //   16 n1    exchange nonce of the initiator (4 bytes)
-//   20 crc   CRC-16/CCITT-FALSE over bytes 2..19 (2 bytes)
+//   20-21 reserved, sent as 0
+//   22 crc   CRC-16/CCITT-FALSE over bytes 2..19 (2 bytes, little-endian)
 //
 // Handshake. The initiator (remote, or the ref on one mux port) starts it; the robot answers.
 //   initiator  OFFER  (its MAC, nonce n1; the ref adds its key and the assigned robot_id)

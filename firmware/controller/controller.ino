@@ -20,12 +20,13 @@
 #include "pairing.h"
 #include "nvs.h"
 #include "serialcfg.h"
+#include "wdt.h"
 
 #if !ARDUINO_USB_CDC_ON_BOOT
 #error "Set Tools > USB CDC On Boot = Enabled."
 #endif
 static_assert(ROBOT_ID >= 1 && ROBOT_ID <= 254, "ROBOT_ID must be 1..254");
-static_assert(WIFI_CHANNEL >= 1 && WIFI_CHANNEL <= 13, "WIFI_CHANNEL must be 1..13");
+static_assert(WIFI_CHANNEL >= 1 && WIFI_CHANNEL <= 11, "WIFI_CHANNEL must be 1..11 (US)");
 
 #if DEBUG_SERIAL
 #define DBG(...) Serial.printf(__VA_ARGS__)
@@ -145,7 +146,7 @@ const char *usb_set_peer(const char *peer_role, uint8_t, const uint8_t mac[6], b
   finish_pairing(mac);
   return nullptr;
 }
-const UsbPairHooks USB_HOOKS = {"controller", ROBOT_ID, nullptr, usb_set_peer, nullptr};
+const UsbPairHooks USB_HOOKS = {"controller", ROBOT_ID, nullptr, usb_set_peer, nullptr, nvs_robot_id};
 
 void handle_rx(uint32_t now) {
   RxItem it;
@@ -344,6 +345,14 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
   esp_wifi_set_ps(WIFI_PS_NONE);
+  {
+    wifi_country_t country = {};
+    country.cc[0] = 'U'; country.cc[1] = 'S'; country.cc[2] = '\0';
+    country.schan = 1;
+    country.nchan = 11;
+    country.policy = WIFI_COUNTRY_POLICY_MANUAL;
+    esp_wifi_set_country(&country);
+  }
   esp_wifi_set_channel(nvs_wifi_channel(), WIFI_SECOND_CHAN_NONE);
   if (esp_now_init() != ESP_OK) DBG("[link] esp_now_init failed\n");
   esp_now_register_recv_cb(on_recv);
@@ -362,10 +371,12 @@ void setup() {
       PROTO_VERSION, WiFi.macAddress().c_str(), nvs_robot_id(), nvs_wifi_channel(),
       have_robot ? "stored" : "none");
   Serial.print("PokeyBots controller. Type HELP for TEST/CAL.\n");
+  loop_wdt_begin();
   if (!have_robot) start_pairing(millis());
 }
 
 void loop() {
+  loop_wdt_feed();
   const uint32_t now = millis();
   handle_rx(now);
   serialcfg_poll_line(now, pair_usb_line);
@@ -423,6 +434,17 @@ void loop() {
     desk_r3_pulse = false;
   }
 
+#if CONTROLLER_UART_PAIR_ENABLED
+  {
+    static uint8_t last_pair = 0;
+    const uint8_t pr = pair_uart_result(now);
+    if (pr != last_pair) {
+      last_pair = pr;
+      if (pr == 1) Serial.print("[pair] J7 ok\n");
+      else if (pr == 2) Serial.print("[pair] J7 failed\n");
+    }
+  }
+#endif
   DisplayState ds = display_state(now, sensor_fault);
   uint8_t ov = 0;
   if (link_up(now) && (telem.batt == BS_WARN || telem.batt == BS_CUT)) ov |= OV_ROBOT_LOW;

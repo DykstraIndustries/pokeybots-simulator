@@ -46,6 +46,7 @@ document.getElementById("flash").addEventListener("click", async () => {
     log("WebSerial needs Chrome or Edge.");
     return;
   }
+  // Folder names match flasher/firmware/: robot-r2, robot-r1, robot-rev-e2, robot-rev-e, ...
   const folder = targetEl.value;
   const erase = document.getElementById("erase").checked;
   let transport;
@@ -137,7 +138,7 @@ function parseCfg(line) {
     const set = (id, k) => { const v = grab(k); if (v !== null && document.getElementById(id)) document.getElementById(id).value = v; };
     const chk = (id, k) => { const v = grab(k); if (v !== null && document.getElementById(id)) document.getElementById(id).checked = v !== "0"; };
     chk("ainv", "ainv"); chk("binv", "binv");
-    ["afmn","armn","bfmn","brmn","s1z","s1f","s2z","s2f","s3z","s3f","vdiv","potmin","potmax"].forEach((k) => set(k, k));
+    ["afmn","armn","bfmn","brmn","s1z","s1f","s1p","s2z","s2f","s2p","s3z","s3f","s3p","vdiv","potmin","potmax"].forEach((k) => set(k, k));
   }
 }
 
@@ -166,7 +167,7 @@ document.getElementById("write-cfg").addEventListener("click", async () => {
     }
     await cfgSend("@CFG SET ch " + document.getElementById("ch").value);
     if (kind === "robot") {
-      const keys = ["ainv","binv","afmn","armn","bfmn","brmn","s1z","s1f","s2z","s2f","s3z","s3f","vdiv"];
+      const keys = ["ainv","binv","afmn","armn","bfmn","brmn","s1z","s1f","s1p","s2z","s2f","s2p","s3z","s3f","s3p","vdiv"];
       for (const k of keys) {
         const el = document.getElementById(k);
         const v = el.type === "checkbox" ? (el.checked ? 1 : 0) : el.value;

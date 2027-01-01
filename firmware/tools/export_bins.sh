@@ -15,6 +15,7 @@ copy_target() {
 copy_target build-out/robot_BOARD_REV_E robot-rev-e
 copy_target build-out/robot_BOARD_REV_E2 robot-rev-e2
 copy_target build-out/robot_BOARD_ROBOT_R1 robot-r1
+copy_target build-out/robot_BOARD_ROBOT_R2 robot-r2
 copy_target build-out/controller controller-0.6a
 copy_target build-out/ref ref-0.3
 echo "Exported flasher binaries."

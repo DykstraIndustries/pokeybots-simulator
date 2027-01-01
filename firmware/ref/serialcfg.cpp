@@ -13,7 +13,7 @@ static bool s_overflow = false;
 void serialcfg_begin() {
   s_prefs.begin("pokeyref", false);
   const uint8_t ch = s_prefs.getUChar("ch", 0);
-  if (ch >= 1 && ch <= 13) s_ch = ch;
+  if (ch >= 1 && ch <= 11) s_ch = ch;
 }
 
 uint8_t serialcfg_wifi_channel() { return s_ch; }
@@ -29,7 +29,7 @@ static void handle_cfg(char *args) {
     const char *v = strtok_r(nullptr, " ", &save);
     if (k && v && strcmp(k, "ch") == 0) {
       const int n = atoi(v);
-      if (n >= 1 && n <= 13) { s_ch = (uint8_t)n; s_prefs.putUChar("ch", s_ch); Serial.print("@CFG OK reboot\n"); return; }
+      if (n >= 1 && n <= 11) { s_ch = (uint8_t)n; s_prefs.putUChar("ch", s_ch); Serial.print("@CFG OK reboot\n"); return; }
     }
     Serial.print("@CFG ERR SET ch N\n");
   } else if (strcmp(cmd, "CAL") == 0) {

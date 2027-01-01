@@ -14,7 +14,7 @@ void nvs_begin() {
   const uint8_t rid = s_prefs.getUChar("rid", 0);
   if (rid >= 1 && rid <= 254) s_id = rid;
   const uint8_t ch = s_prefs.getUChar("ch", 0);
-  if (ch >= 1 && ch <= 13) s_ch = ch;
+  if (ch >= 1 && ch <= 11) s_ch = ch;
   if (s_prefs.isKey("potmin")) s_pot_min = s_prefs.getInt("potmin", ARM_POT_MIN);
   if (s_prefs.isKey("potmax")) s_pot_max = s_prefs.getInt("potmax", ARM_POT_MAX);
 }
@@ -30,7 +30,7 @@ void nvs_set_robot_id(uint8_t id) {
   s_prefs.putUChar("rid", id);
 }
 void nvs_set_wifi_channel(uint8_t ch) {
-  if (ch < 1 || ch > 13) return;
+  if (ch < 1 || ch > 11) return;
   s_ch = ch;
   s_prefs.putUChar("ch", ch);
 }

@@ -11,8 +11,7 @@
 // Example: {0x98, 0x3D, 0xAE, 0xAC, 0x3A, 0x88}
 #define REMOTE_FIXED_MAC {0x00, 0x00, 0x00, 0x00, 0x00, 0x00}
 
-// Wi-Fi channel for ESP-NOW (1..13). Must match the remote. Use different
-// channels for groups of robots if the room is crowded.
+// Wi-Fi channel for ESP-NOW (1..11, US). Must match the controller and ref.
 #define WIFI_CHANNEL 1
 
 // ---------------------------------------------------------------- debug
@@ -37,9 +36,12 @@
 //   BOARD_REV_E2    Rev E.2: BIN2 -> GPIO6, S3 -> GPIO7, J7 serial header on GPIO21/20, LED on GPIO9.
 //   BOARD_ROBOT_R1  Robot Rev 1.0: same circuit and pin map as Rev E.2 (r1 DESIGN.md R1), so it
 //                   shares the E.2 profile.
+//   BOARD_ROBOT_R2  Robot Rev 2.0c: same motors, VBAT, J7 and pixel as r1. S1 and S3 swap:
+//                   S1 (ARM) = GPIO7, S3 = GPIO2.
 #define BOARD_REV_E     1
 #define BOARD_REV_E2    2
 #define BOARD_ROBOT_R1  3
+#define BOARD_ROBOT_R2  4
 #ifndef BOARD_PROFILE
 #define BOARD_PROFILE BOARD_REV_E
 #endif
@@ -47,6 +49,7 @@
 #if BOARD_PROFILE == BOARD_REV_E
   #define BOARD_NAME "Rev E"
   #define MOTOR_B_DIR_PIN 20   // D7 / GPIO20 (U0RXD): plain DIR pin
+  #define SERVO1_PIN      2    // D0 / GPIO2 - ARM
   #define SERVO3_PIN      21   // D6 / GPIO21 (U0TXD): carries the ROM boot log, a servo here twitches at reset
   #define BOARD_HAS_UART_PAIR 0   // no serial header; GPIO20/21 are motor B DIR and S3
   #define BOARD_HAS_PIXEL     0   // no LED on this board
@@ -57,11 +60,26 @@
     #define BOARD_NAME "Robot r1.0"
   #endif
   #define MOTOR_B_DIR_PIN 6    // D4 / GPIO6
+  #define SERVO1_PIN      2    // D0 / GPIO2 - ARM
   #define SERVO3_PIN      7    // D5 / GPIO7
   #define BOARD_HAS_UART_PAIR 1   // J7: TX GPIO21, RX GPIO20 (UART1 via the GPIO matrix)
   #define BOARD_HAS_PIXEL     1   // WS2812B-2020 on GPIO9 (D9), 330 ohm, no pull-down
+#elif BOARD_PROFILE == BOARD_ROBOT_R2
+  #define BOARD_NAME "Robot Rev 2.0c"
+  // Rev 2.0c hardware (owner / hardware designer):
+  //   DRV8833 is onboard. nSLEEP/EEP has a hardware power-on delay of about 0.4-0.6 s, so the
+  //   motors do not respond right after power-on. That is expected. drive_init_pins_safe() stays first.
+  //   Motors connect through the J2 screw terminal: MA1, MA2, MB1, MB2.
+  //   J7 TX and RX have onboard 1k series resistors.
+  //   J7 header, left to right: GND, RX, TX, 3V3, then SERVO 3, SERVO 2, SERVO 1, each as G, +, S.
+  //   DW01A cell protection is the hardware backup. Firmware low-battery cut and sleep are the first line.
+  #define MOTOR_B_DIR_PIN 6    // D4 / GPIO6 BIN2
+  #define SERVO1_PIN      7    // D5 / GPIO7 - ARM / poke (swapped with S3 vs r1)
+  #define SERVO3_PIN      2    // D0 / GPIO2 - strap pin; no pulses until SERVO_START_DELAY_MS
+  #define BOARD_HAS_UART_PAIR 1   // J7: TX GPIO21 (D6), RX GPIO20 (D7), 1k series
+  #define BOARD_HAS_PIXEL     1   // WS2812B on GPIO9 (D9)
 #else
-  #error "BOARD_PROFILE must be BOARD_REV_E, BOARD_REV_E2 or BOARD_ROBOT_R1"
+  #error "BOARD_PROFILE must be BOARD_REV_E, BOARD_REV_E2, BOARD_ROBOT_R1 or BOARD_ROBOT_R2"
 #endif
 
 // ---------------------------------------------------------------- pins
@@ -76,24 +94,25 @@
 #define MOTOR_B_PWM_PIN 10
 
 // Servo headers. S1/S2 are strap pins with 10k pull-ups (fine for servo PWM).
-// No servo pulses are sent for SERVO_START_DELAY_MS after boot.
-#define SERVO1_PIN 2    // D0  - ARM (default)
+// No servo pulses are sent for SERVO_START_DELAY_MS after boot, including S3 on GPIO2 (R2).
+// SERVO1_PIN: profile (Rev E / E.2 / r1: GPIO2, R2: GPIO7). S1 stays the ARM / poke servo.
 #define SERVO2_PIN 8    // D8
-// SERVO3_PIN: profile (Rev E: GPIO21, E.2/r1: GPIO7)
+// SERVO3_PIN: profile (Rev E: GPIO21, E.2/r1: GPIO7, R2: GPIO2)
 
 // Battery: VBAT/2 via 100k/100k + 10 uF (R10/R11, C6) on A1 (GPIO3, ADC1).
 #define VBAT_PIN 3
 
-// Serial-pairing UART (J7 on E.2 / r1), UART1. Off on Rev E.
+// Serial-pairing UART (J7 on E.2 / r1 / Rev 2.0c), UART1. Off on Rev E.
+// Rev 2.0c J7, left to right: GND, RX, TX, 3V3. TX and RX have onboard 1k series resistors.
 #ifndef UART_PAIR_ENABLED
 #define UART_PAIR_ENABLED BOARD_HAS_UART_PAIR
 #endif
-#define UART_PAIR_TX_PIN 21   // D6, J7 pin 2
-#define UART_PAIR_RX_PIN 20   // D7, J7 pin 3
+#define UART_PAIR_TX_PIN 21   // D6 / GPIO21
+#define UART_PAIR_RX_PIN 20   // D7 / GPIO20
 #define UART_PAIR_NO_LIVE_MS 2000   // no UART pairing within this long after the robot was LIVE
 
 // Optional status pixel: one WS2812B-2020 on GPIO9, low brightness.
-// Enabled on boards that have the LED (Rev E.2 / robot r1). Rev E has no pixel.
+// Enabled on boards that have the LED (Rev E.2 / robot r1 / Rev 2.0c). Rev E has no pixel.
 // GPIO9 is the BOOT strap: the pixel is not driven until STATUS_PIXEL_BOOT_MS after boot.
 #ifndef STATUS_PIXEL_ENABLED
 #define STATUS_PIXEL_ENABLED BOARD_HAS_PIXEL
@@ -114,7 +133,7 @@
 #define LEDC_CH_SERVO2  3
 #define LEDC_CH_SERVO3  4
 //      channel 5 spare
-#define MOTOR_PWM_FREQ_HZ 20000
+#define MOTOR_PWM_FREQ_HZ 20000   // keep 20 kHz; 1-4 kHz is worth a later bench test for low-speed torque
 #define MOTOR_PWM_BITS    8           // 8-bit: ledcWrite takes 0..255 directly (256 = always on)
 #define SERVO_PWM_FREQ_HZ 50
 #define SERVO_PWM_BITS    14          // 20 ms / 16384 = 1.22 us per count
@@ -133,15 +152,21 @@
 #define MOTOR_A_TRIM_PCT      100
 #define MOTOR_A_FWD_DEADBAND  10      // of 255
 #define MOTOR_A_REV_DEADBAND  10      // of 255
-#define MOTOR_A_FWD_MIN_DUTY  62      // of 255
-#define MOTOR_A_REV_MIN_DUTY  62      // of 255
+// Bench test: motors need at least 200/255 to start. The usable duty range shrinks to 200..255.
+#define MOTOR_A_FWD_MIN_DUTY  200     // of 255
+#define MOTOR_A_REV_MIN_DUTY  200     // of 255
 
 #define MOTOR_B_INVERT        false
 #define MOTOR_B_TRIM_PCT      100
 #define MOTOR_B_FWD_DEADBAND  10      // of 255
 #define MOTOR_B_REV_DEADBAND  10      // of 255
-#define MOTOR_B_FWD_MIN_DUTY  62      // of 255
-#define MOTOR_B_REV_MIN_DUTY  62      // of 255
+#define MOTOR_B_FWD_MIN_DUTY  200     // of 255
+#define MOTOR_B_REV_MIN_DUTY  200     // of 255
+
+// Optional breakaway kick: about 40 ms at a higher duty when starting from standstill. Off by default.
+#define MOTOR_BREAKAWAY_ENABLED 0
+#define MOTOR_BREAKAWAY_MS      40
+#define MOTOR_BREAKAWAY_DUTY    230   // of 255, used only while the kick is active
 
 // Slew limits, command units per second (255 = full scale).
 // 638 -> 0 to full in 0.4 s. Decel applies when slowing or reversing (1275 -> 0.2 s).
@@ -160,13 +185,12 @@
 // low battery, pairing). Calibrate on the real servo.
 // Old PokeyBots arm for reference: ~544 us (write 0) retracted, ~1460 us (write 89) poked.
 #define SERVO1_ENABLED   true     // S1 = ARM
-#define SERVO1_PARK_US   1000
-// Teaching note: a standard hobby servo turns its full 0..180 deg over 1000..2000 us.
-// S1 uses that full range: 0 deg = 1000 us (park / retracted), 180 deg = 2000 us (full poke).
-#define SERVO1_US_0DEG   1000     // S1 at 0 deg: park / retracted
-#define SERVO1_US_180DEG 2000     // S1 at 180 deg: full poke
-#define SERVO1_SLEW_US_S 4000     // slew limit for a proportional (pot) arm, us per second (0 = unlimited)
-#define SERVO1_POKE_SLEW_US_S 8000 // faster slew for a button poke (0 / 180 steps), us per second (0 = unlimited)
+#define SERVO1_PARK_US   500
+// S1: 0 deg = 500 us (park / fully retracted), 180 deg = 2500 us (full poke).
+#define SERVO1_US_0DEG   500      // S1 at 0 deg: park / retracted
+#define SERVO1_US_180DEG 2500     // S1 at 180 deg: full poke
+#define SERVO1_SLEW_US_S 8000     // ~2x old rate so travel time stays similar over the wider pulse range
+#define SERVO1_POKE_SLEW_US_S 16000
 // Rule of thumb: 1000 us of pulse is roughly 90 deg on a typical hobby servo, so 4000 us/s ~ 360 deg/s.
 // With a proportional arm (remote flag CF_ARM_PROPORTIONAL) the robot also waits for the arm
 // command to be at rest (<= ARM_NEUTRAL_MAX degrees) before going LIVE, like the drive sticks.
@@ -174,17 +198,17 @@
 
 #define SERVO2_ENABLED   false    // S2 (GPIO8): off until something is plugged in
 #define SERVO2_PARK_US   1500     // centre
-#define SERVO2_US_0DEG   1000     // standard full travel: 1000 us at 0 deg ...
-#define SERVO2_US_180DEG 2000     // ... 2000 us at 180 deg (90 deg = 1500 us)
-#define SERVO2_SLEW_US_S 2000
-#define SERVO2_POKE_SLEW_US_S 2000
+#define SERVO2_US_0DEG   500
+#define SERVO2_US_180DEG 2500
+#define SERVO2_SLEW_US_S 4000
+#define SERVO2_POKE_SLEW_US_S 4000
 
 #define SERVO3_ENABLED   false    // S3 (GPIO21): off by default, twitches during the boot log
 #define SERVO3_PARK_US   1500     // centre
-#define SERVO3_US_0DEG   1000
-#define SERVO3_US_180DEG 2000
-#define SERVO3_SLEW_US_S 2000
-#define SERVO3_POKE_SLEW_US_S 2000
+#define SERVO3_US_0DEG   500
+#define SERVO3_US_180DEG 2500
+#define SERVO3_SLEW_US_S 4000
+#define SERVO3_POKE_SLEW_US_S 4000
 
 // Hard pulse limits applied to everything.
 #define SERVO_MIN_US 500
@@ -193,7 +217,7 @@
 // Servo pulses start this long after boot (power settles, boot log done) and
 // go straight to park; parking moves (failsafe, standby, low battery) use the slower rate.
 #define SERVO_START_DELAY_MS  500
-#define SERVO_PARK_SLEW_US_S  1000
+#define SERVO_PARK_SLEW_US_S  2000
 
 // ---------------------------------------------------------------- link / safety
 // No valid packet for this long -> stop motors, park servos. 300..500 ms.
@@ -264,13 +288,22 @@ enum LowBattMode : uint8_t {
   LOWBATT_WARN_THEN_CUT,  // WARN, then stop motors + park servos at CUT
   LOWBATT_CUT_AND_SLEEP,  // as above, then deep sleep at SLEEP (bare cells)
 };
-#define LOWBATT_MODE LOWBATT_WARN_THEN_CUT
+#define LOWBATT_MODE LOWBATT_CUT_AND_SLEEP
+// After the cut latches, deep sleep waits for the filtered reading to reach VBAT_SLEEP_MV
+// (debounced by VBAT_SETTLE_MS and VBAT_FILTER_MS so motor sag cannot trip it). If the cell
+// stays latched in cut above that voltage, sleep anyway after this timeout so a stopped
+// robot does not keep draining the cell at about 75 mA. Pairing inhibits sleep.
+#define LOWBATT_CUT_TIMEOUT_MS 60000
+// Non-blocking wait after motors stop and servos are commanded to park, before deep sleep.
+// Park slew is 2000 us/s; 2000 us of travel takes 1 s. 1500 ms covers that plus margin.
+#define LOWBATT_PARK_SETTLE_MS 1500
 
 #define VBAT_WARN_MV   3450
-#define VBAT_CUT_MV    3300   // under load
-#define VBAT_SLEEP_MV  3200
-#define VBAT_HYST_MV   200    // cut releases at CUT + HYST (and warn at WARN + HYST/2)
+#define VBAT_CUT_MV    3300   // cut: stop motors and park servos (under load)
+#define VBAT_SLEEP_MV  3200   // filtered reading at or below this, debounced: deep sleep
+#define VBAT_HYST_MV   200    // warn releases at WARN + HYST/2; a cut stays latched until power cycle
 #define VBAT_FILTER_MS 2000   // must stay past a threshold this long to change state
+// On Robot Rev 2.0c the DW01A is the hardware backup. Firmware cut and sleep are the first line.
 // Below this the reading is treated as "no cell" (USB bench, SW1 off): no action.
 #define VBAT_PRESENT_MIN_MV 2500
 // Divider: R10/R11 100k/100k to A1 with C6 10 uF (carrier schematic Rev E.1a) = VBAT/2. The RC time
@@ -283,6 +316,8 @@ enum LowBattMode : uint8_t {
 #define VBAT_SAMPLE_MS     20
 
 static_assert(ROBOT_ID >= 1 && ROBOT_ID <= 254, "ROBOT_ID must be 1..254");
+static_assert(WIFI_CHANNEL >= 1 && WIFI_CHANNEL <= 11, "WIFI_CHANNEL must be 1..11 (US)");
+#define LOOP_WDT_TIMEOUT_MS 3000   // longer than the 5 ms I2C timeout and the 10 ms ref poll
 
 // ---------------------------------------------------------------- pin checks (all profiles)
 namespace robot_pins {
@@ -315,5 +350,5 @@ constexpr bool vbat_adc1() { return VBAT_PIN >= 0 && VBAT_PIN <= 4; }
 static_assert(robot_pins::unique(), "robot config.h: a GPIO pin is assigned twice (check the board profile).");
 static_assert(robot_pins::in_range(), "robot config.h: a pin is not a usable XIAO ESP32-C3 GPIO.");
 static_assert(robot_pins::vbat_adc1(), "robot config.h: VBAT_PIN must be ADC1 (GPIO0..4).");
-static_assert(!UART_PAIR_ENABLED || BOARD_HAS_UART_PAIR, "UART pairing needs a board with the J7 serial header (Rev E.2 / robot r1).");
-static_assert(!STATUS_PIXEL_ENABLED || BOARD_HAS_PIXEL, "The status pixel needs a board with the LED on GPIO9 (Rev E.2 / robot r1).");
+static_assert(!UART_PAIR_ENABLED || BOARD_HAS_UART_PAIR, "UART pairing needs a board with the J7 serial header (Rev E.2 / robot r1 / Rev 2.0c).");
+static_assert(!STATUS_PIXEL_ENABLED || BOARD_HAS_PIXEL, "The status pixel needs a board with the LED on GPIO9 (Rev E.2 / robot r1 / Rev 2.0c).");

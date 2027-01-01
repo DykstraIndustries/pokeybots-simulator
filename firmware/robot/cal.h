@@ -1,5 +1,5 @@
 // cal.h - per-bot NVS calibration. Compiled defaults stay the config.h values
-// (MOTOR_*_MIN_DUTY remains 62 until a bot stores its own override).
+// (MOTOR_*_MIN_DUTY defaults to 200; NVS may override 0..255).
 #pragma once
 #include <stdint.h>
 
@@ -12,6 +12,7 @@ struct RobotCal {
   int16_t  motor_b_rev_min;
   uint16_t servo_us_0[3];
   uint16_t servo_us_180[3];
+  uint16_t servo_park[3];
   uint16_t vbat_div_x1000;
 };
 

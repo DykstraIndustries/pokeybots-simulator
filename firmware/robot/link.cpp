@@ -227,6 +227,14 @@ bool link_begin() {
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
   esp_wifi_set_ps(WIFI_PS_NONE);  // modem sleep drops ESP-NOW packets
+  {
+    wifi_country_t country = {};
+    country.cc[0] = 'U'; country.cc[1] = 'S'; country.cc[2] = '\0';
+    country.schan = 1;
+    country.nchan = 11;
+    country.policy = WIFI_COUNTRY_POLICY_MANUAL;  // 802.11d off; do not raise TX power
+    esp_wifi_set_country(&country);
+  }
   esp_wifi_set_channel(cal_wifi_channel(), WIFI_SECOND_CHAN_NONE);
   if (esp_now_init() != ESP_OK) {
     DBG("[link] esp_now_init failed\n");

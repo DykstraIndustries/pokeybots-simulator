@@ -2,7 +2,7 @@
 
 Three Arduino sketches for the Seeed XIAO ESP32-C3. Protocol **v2** (`PROTO_VERSION` 2). New behaviour is summarised in `FIRMWARE_NOTES.md`. Browser flash/config lives in `../flasher/`.
 
-- `robot/`: runs on the robot (Rev E / E.2 / r1 profiles: DRV8833 with 2 DC motors, 3 servo headers, VBAT/2 on A1)
+- `robot/`: runs on the robot (Rev E / E.2 / r1 / Rev 2.0c profiles: DRV8833 with 2 DC motors, 3 servo headers, VBAT/2 on A1)
 - `controller/`: handheld controller rev 0.6a (USB-C power, MODE slide, J7 pairing, WS2812B). Folder was `remote/`.
 - `ref/`: referee board rev 0.3 with J7 mux pairing and fail-safe E-STOP.
 
@@ -15,7 +15,7 @@ Every command uses the units of the real hardware, so a number in code means the
 | Quantity | Type | Range | Notes |
 |---|---|---|---|
 | Motors and stick: `left`, `right`, `throttle`, `turn` | `int16_t` | -255..255 | 8-bit signed PWM, 255 = full. `MOTOR_PWM_BITS` is 8 (20 kHz LEDC), so `ledcWrite` takes 0..255 directly |
-| Servos: `arm`, S1..S3 | `uint8_t` | 0..180 | degrees, like Arduino `Servo.write()`. Mapped onto each servo's calibrated pulse range (S1: 1000 µs park .. 2000 µs poke; S2/S3: 1000..2000 µs) |
+| Servos: `arm`, S1..S3 | `uint8_t` | 0..180 | degrees, like Arduino `Servo.write()`. Mapped onto each servo's calibrated pulse range (S1: 500 µs park .. 2500 µs poke; S2/S3: 500..2500 µs, park 1500 µs) |
 | Trigger pot (remote) and override pot (ref) | `uint8_t` | 0..255 | 8-bit reading mapped from the calibrated `analogReadMilliVolts()`, then scaled to `arm` 0..180 (`pot * 180 / 255`) |
 | `vbat_mv` | `uint16_t` | mV | unchanged |
 | WS2812B colour | `uint8_t` | 0..255 per channel | unchanged |
@@ -48,21 +48,31 @@ firmware/
 `robot/config.h` picks the robot carrier with `BOARD_PROFILE` (or `-DBOARD_PROFILE=...` on the
 compiler command line). Everything else in the robot firmware is board-agnostic.
 
-| | `BOARD_REV_E` (default) | `BOARD_REV_E2` | `BOARD_ROBOT_R1` |
-|---|---|---|---|
-| Board | Rev E / E.1 / E.1a test board | Rev E.2 | Robot Rev 1.0 |
-| Motor A AIN1 / AIN2 | GPIO4 / GPIO5 | GPIO4 / GPIO5 | GPIO4 / GPIO5 |
-| Motor B BIN1 / BIN2 | GPIO10 / **GPIO20** | GPIO10 / **GPIO6** | GPIO10 / **GPIO6** |
-| Servo S1 / S2 | GPIO2 / GPIO8 | GPIO2 / GPIO8 | GPIO2 / GPIO8 |
-| Servo S3 | **GPIO21** | **GPIO7** | **GPIO7** |
-| VBAT/2 | GPIO3 | GPIO3 | GPIO3 |
-| J7 serial pairing (UART1) | none | TX GPIO21, RX GPIO20 | TX GPIO21, RX GPIO20 |
-| Status pixel (optional, off) | none | GPIO9 | GPIO9 |
+| | `BOARD_REV_E` (default) | `BOARD_REV_E2` | `BOARD_ROBOT_R1` | `BOARD_ROBOT_R2` |
+|---|---|---|---|---|
+| Board | Rev E / E.1 / E.1a test board | Rev E.2 | Robot Rev 1.0 | Robot Rev 2.0c |
+| Motor A AIN1 / AIN2 | GPIO4 / GPIO5 | GPIO4 / GPIO5 | GPIO4 / GPIO5 | GPIO4 / GPIO5 |
+| Motor B BIN1 / BIN2 | GPIO10 / **GPIO20** | GPIO10 / **GPIO6** | GPIO10 / **GPIO6** | GPIO10 / **GPIO6** |
+| Servo S1 / S2 | GPIO2 / GPIO8 | GPIO2 / GPIO8 | GPIO2 / GPIO8 | **GPIO7** / GPIO8 |
+| Servo S3 | **GPIO21** | **GPIO7** | **GPIO7** | **GPIO2** |
+| VBAT/2 | GPIO3 | GPIO3 | GPIO3 | GPIO3 |
+| J7 serial pairing (UART1) | none | TX GPIO21, RX GPIO20 | TX GPIO21, RX GPIO20 | TX GPIO21, RX GPIO20 |
+| Status pixel | none | GPIO9 | GPIO9 | GPIO9 |
 
 Rev E, E.1 and E.1a have the same electrical pin map (E.1 moved C5, E.1a is paste-only); the
 Rev E profile matches it. Robot r1.0 has the same circuit and pin map as Rev E.2
 (`/workspace/kicad/robot_r1.0/DESIGN.md`, "No firmware pin change from Rev E.2"), so the two
-profiles share one pin block and differ only in `BOARD_NAME`. `tools/build.sh` builds all three.
+profiles share one pin block and differ only in `BOARD_NAME`. Robot Rev 2.0c keeps the r1
+motors, VBAT, J7 and pixel, and swaps S1 and S3: S1 (ARM) is GPIO7, S3 is GPIO2. S1 is still
+the ARM / poke servo. `tools/build.sh` builds all four profiles.
+
+Rev 2.0c hardware notes: the DRV8833 is onboard, and its nSLEEP/EEP has a hardware power-on
+delay of about 0.4-0.6 s, so the motors do not respond right after power-on. That is expected;
+`drive_init_pins_safe()` stays first. Motors connect through the J2 screw terminal (MA1, MA2,
+MB1, MB2). J7 TX and RX have onboard 1k series resistors. The J7 header, left to right, is
+GND, RX, TX, 3V3, then SERVO 3, SERVO 2, SERVO 1, each as G, +, S. DW01A cell protection is
+the hardware backup; firmware cut and sleep are the first line. GPIO2 is a strap pin, so every
+servo, S3 included, stays silent until `SERVO_START_DELAY_MS`.
 Static asserts refuse a build with a pin used twice, a pin that is not a XIAO ESP32-C3 GPIO, a
 VBAT pin outside ADC1, or UART pairing / the pixel on a board that lacks that hardware.
 
@@ -70,9 +80,15 @@ On E.2 / r1, GPIO9 is the WS2812B pixel (BOOT strap, no pull-down, idles high at
 pairing button is the same BOOT button; with `STATUS_PIXEL_ENABLED 1` the button is not read.
 The pixel is not driven until 500 ms after boot.
 
-Battery: `VBAT_CUT_MV` 3300 and `VBAT_SLEEP_MV` 3200 match r1's suggested cuts (stop at about
-3.3 V, deep sleep at about 3.2 V). The default `LOWBATT_MODE` is `LOWBATT_WARN_THEN_CUT`, so
-deep sleep only happens with `LOWBATT_CUT_AND_SLEEP`. Defaults were not changed.
+Battery, every profile: `VBAT_CUT_MV` 3300 stops the motors and parks the servos. The cut
+latches until power cycle. After a valid cell has been seen, a reading below
+`VBAT_PRESENT_MIN_MV` counts as low. Deep sleep (`LOWBATT_CUT_AND_SLEEP`) waits until the
+filtered VBAT/2 reading reaches `VBAT_SLEEP_MV` 3200, debounced by `VBAT_SETTLE_MS` and
+`VBAT_FILTER_MS` so motor sag cannot trip it. Before sleep the motors stop, the servos park,
+and the firmware waits `LOWBATT_PARK_SETTLE_MS` (1500 ms) with `millis()`, not `delay()`.
+Sleep never starts while USB or J7 pairing is active. If the cell stays latched in cut above
+3200 mV, the robot sleeps after `LOWBATT_CUT_TIMEOUT_MS` (60 s) so a stopped robot does not
+keep draining the cell. On Rev 2.0c, DW01A is the hardware backup.
 
 Drive (DRV8833 IN/IN, sign-magnitude): PWM on one IN, the other IN is the direction level.
 Forward is fast decay (drive / coast), reverse is slow decay (drive / brake). This uses 2 motor +
@@ -167,7 +183,7 @@ That maps A0 stick X, A1 stick Y, A2 trigger, SDA D1, SCL D2, address 0x48, stic
 | KILL | Latches KILL at once (and drops READY). To clear: release KILL, then hold READY 1 s |
 | POKE | **Not fitted.** `PIN_POKE_*` = -1, `POKE_MODE` is unused, and `BTN_POKE` is never set. D5 and D7 are pulled-up spares and are never read |
 | Stick press (enabled) | Toggles RAW ARCADE: the remote sends throttle/turn and the robot mixes (flag `CF_RAW_ARCADE`). Holding D9 at USB plug-in or reset enters flashing mode instead |
-| KILL + READY at USB plug-in or reset | Pairing (D3 + D4). There is no power switch; hold the pair while plugging in USB-C, or while resetting. Configurable with `PAIR_COMBO_PIN_A/B` |
+| Stick press held about 1 s | Controller 0.6a pairing gesture. There is no KILL+READY combo on this board |
 
 Arm input is the trigger pot (`ARM_INPUT_POT`):
 
@@ -230,9 +246,9 @@ Serial-pairing cable (J7), the ref's four ports and the safety rules: `PAIRING.m
 1. Give each robot/remote pair its own `ROBOT_ID` (the same number in both `config.h` files). The printed label on the robot equals its `ROBOT_ID`. Flash both.
 2. **First time:** an unpaired robot and an unpaired remote both pair automatically. Power them on near each other and wait for `paired with ...` on serial.
 3. **Re-pair:**
-   - On the remote, hold **KILL + READY** (D3 + D4) while plugging in USB-C, or while resetting, for about 0.3 s. There is no power switch; the combo is sampled at plug-in or reset. The pair is configurable (`PAIR_COMBO_PIN_A/B`). It broadcasts pairing requests for 10 s (`PAIR_TIMEOUT_MS`). Raise that to 30 s if bench testing shows 10 s is too tight.
-   - On the robot (unchanged from v1, except the window length), with it running, hold the XIAO's **BOOT** button for 2 s. That opens a 10 s pairing window (`PAIR_WINDOW_MS`; raise to 30 s if 10 s is too tight), and the motors are off while it is open. A robot with nothing stored opens the window by itself at boot. Don't hold BOOT while resetting, because that enters download mode. Open the robot's window first, then plug in or reset the remote with the combo, so the 10 s windows overlap.
-4. A robot only accepts a remote with the same `ROBOT_ID`, and stores its MAC in NVS (Preferences). It keeps it across reboots and reflashes; a full flash erase clears it.
+   - On the controller, hold the **stick press** for about 1 s after boot. A short press in DRIVE toggles raw arcade; a short press in DESK toggles local autonomous. The hold broadcasts pairing requests for 10 s (`PAIR_TIMEOUT_MS`).
+   - On Rev E, hold the XIAO **BOOT** button for 2 s to open a 10 s wireless pairing window. Rev 1.0c / E.2 with the status pixel enabled does not read BOOT, so re-pair over J7 or USB.
+4. After pairing, the robot accepts CONTROL from the stored controller MAC. The packet robot id is not the bind. The MAC stays in NVS across reboots; a full flash erase clears it.
 5. Even if two robots with the same ID pair at once, the remote talks unicast to only one of them. Still, keep the IDs unique.
 6. To hard-wire a pair, put the other board's MAC (printed at boot) in `REMOTE_FIXED_MAC` / `ROBOT_FIXED_MAC`. Pairing is then disabled.
 7. **USB pairing (no windows, no buttons).** Plug the robot and the remote (or the ref box) into one computer and run `tools/pair_usb.py ROBOT_PORT OTHER_PORT` (needs `pip install pyserial`). It reads each board's MAC over the USB serial port and stores it in the other board's NVS. The robot holds its motors off while it is being paired. For a ref: `--newkey` has the ref make a random key and hands it to the robot (no `REF_KEY` to change). The two boards cannot talk to each other over USB directly (both are USB devices); `REF_DESIGN.md` section 1 explains the options and why a computer in the middle is the recommendation. Untested on hardware.
@@ -291,7 +307,7 @@ All fields are little-endian, packed. Every packet starts with the 10-byte heade
 | 13 | spare | u8 | 0 |
 | 14 | tag | u32 | `ref_tag(key, bytes 0..13)`: keyed hash ("HMAC-lite") |
 
-The REF header has `robot_id` = 255 and the ref box's own session and seq. The `tag` is a 32-bit FNV-1a-style keyed hash. It stops accidents and casual packets; it is not real security. The ref sends every configured robot its own packet about every 100 ms (the heartbeat), each carrying that robot's whole standing state, so a lost packet heals itself. ALL_ON / ALL_OFF / AUTO are expressed in the state bits; `cmd` names the event. KILL is latched on the robot and **only an explicit START clears it**. A robot obeys REF and OVERRIDE packets **only from its own paired ref**: the sender MAC must equal the stored ref MAC (NVS, or `REF_FIXED_MAC`) **and** the key must match. That applies to broadcasts too, so a broadcast START / ALL ON cannot release a robot that is not paired to that ref. If no ref is paired, every ref packet is ignored. A packet that fails either check is dropped and counted (`refdrop=` on the robot debug line, and in the general `rej=` count). `REF_ENABLED` is false by default. The old 16-byte REF is gone: a v2 robot with the new firmware drops it (REF was never used by any ref sketch). 
+The REF header has `robot_id` = 255 and the ref box's own session and seq. The `tag` is a 32-bit FNV-1a-style keyed hash. It stops accidents and casual packets; it is not real security. The ref sends every configured robot its own packet about every 100 ms (the heartbeat), each carrying that robot's whole standing state, so a lost packet heals itself. ALL_ON / ALL_OFF / AUTO are expressed in the state bits; `cmd` names the event. KILL is latched on the robot and **only an explicit START clears it**. A robot obeys REF and OVERRIDE packets **only from its own paired ref**: the sender MAC must equal the stored ref MAC (NVS, or `REF_FIXED_MAC`) **and** the key must match. That applies to broadcasts too, so a broadcast START / ALL ON cannot release a robot that is not paired to that ref. If no ref is paired, every ref packet is ignored. A packet that fails either check is dropped and counted (`refdrop=` on the robot debug line, and in the general `rej=` count). `REF_ENABLED` is true by default so a heard Ref beacon takes authority. `REF_KEY` is still the placeholder. The old 16-byte REF is gone: a v2 robot with the new firmware drops it (REF was never used by any ref sketch). 
 
 **REF_OVERRIDE, ref box to ONE robot, unicast, keyed, 22 bytes (payload 12), 50 Hz while active**
 
@@ -347,7 +363,7 @@ First match wins, top to bottom. Rules 1, 4, 5, 9 and 10 only exist when `REF_EN
 
 ## Ref box (draft, untested on hardware)
 
-`ref/ref.ino`. A XIAO ESP32-C3. It sends each configured robot (up to 4, `REF_ROBOT_IDS`) its standing state about every 100 ms, receives their telemetry, and shows it on LEDs. Nothing blocks. Turn `REF_ENABLED` on in each robot's `config.h` and pair them (`tools/pair_usb.py`).
+`ref/ref.ino`. A XIAO ESP32-C3. It sends each configured robot (up to 4, `REF_ROBOT_IDS`) its standing state about every 100 ms, receives their telemetry, and shows it on LEDs. Nothing blocks. `REF_ENABLED` is true. Pair robots to the ref over J7 or USB (`tools/pair_usb.py`). CONTROL packets are accepted by paired MAC, not by matching robot id.
 
 > **!!! `REF_ESTOP_FITTED` defaults to 1.** The E-STOP is fail-safe: open circuit = STOP. With **no switch or jumper on J4 (D7 / GPIO20) the ref KILLs every robot continuously.** Set `REF_ESTOP_FITTED 0` only on a bench board without the jumper or switch (E-STOP then disabled, unsafe).
 
@@ -432,9 +448,9 @@ See `REF_DESIGN.md` for the decisions, the priority table, the open questions, U
 
 ## Arm (servo S1 and the others)
 
-The controller sends `arm`, `aux2`, `aux3` as degrees 0..180 (like Arduino `Servo.write()`). Each servo maps that linearly onto its calibrated pulse range: 0 degrees = `SERVOn_US_0DEG`, 180 degrees = `SERVOn_US_180DEG`. S1's defaults make 0 = 1000 µs (retracted / park) and 180 = 2000 µs (full poke). S2/S3 use the same 1000..2000 µs range. The trigger pot (0..255) is scaled to 0..180 on the controller, so a full pull sweeps S1's whole pulse range.
+The controller sends `arm`, `aux2`, `aux3` as degrees 0..180 (like Arduino `Servo.write()`). Each servo maps that linearly onto its calibrated pulse range: 0 degrees = `SERVOn_US_0DEG`, 180 degrees = `SERVOn_US_180DEG`. S1's defaults make 0 = 500 µs (retracted / park) and 180 = 2500 µs (full poke). S2/S3 use 500..2500 µs and park at 1500 µs. The trigger pot (0..255) is scaled to 0..180 on the controller, so a full pull sweeps S1's whole pulse range.
 
-- Slew limits are in µs per second (about 90° per 1000 µs on a typical servo, so 4000 µs/s is roughly 360°/s): `SERVO1_SLEW_US_S` (4000) for a proportional arm, and a separate faster `SERVO1_POKE_SLEW_US_S` (8000) for a button poke. 0 means unlimited. The robot picks the rate from the packet flag `CF_ARM_PROPORTIONAL`.
+- Slew limits are in µs per second (about 90° per 1000 µs on a typical servo, so 4000 µs/s is roughly 360°/s): `SERVO1_SLEW_US_S` (8000) for a proportional arm, and a separate faster `SERVO1_POKE_SLEW_US_S` (16000) for a button poke. 0 means unlimited. The robot picks the rate from the packet flag `CF_ARM_PROPORTIONAL`.
 - The servos park (to `SERVOn_PARK_US`, at `SERVO_PARK_SLEW_US_S`) on failsafe, kill, ref stop, battery cut, standby and pairing.
 - No slam at boot: servo pins get no pulses until `SERVO_START_DELAY_MS` after boot, and the first pulse is the park position. A servo has no position feedback, so on that first pulse it moves from wherever it is to park at its own speed; everything afterwards is slew-limited.
 - Going LIVE with a proportional arm needs the arm pot at rest (`ARM_NEUTRAL_MAX` = 50), so a held trigger never strikes the moment READY engages.
@@ -467,14 +483,14 @@ Slew limits come from `DRIVE_ACCEL_PER_S` and `DRIVE_DECEL_PER_S`. Reversing alw
 | `REMOTE_FIXED_MAC` | zeros | Set to hard-wire the remote's MAC (this disables pairing) |
 | `FAILSAFE_MS` | 400 | No valid packet for this long stops the motors and parks the servos (compile check enforces 300..500) |
 | `FAILSAFE_BRAKE` / `DRIVE_IDLE_BRAKE` | false / false | Stop by coasting (false) or braking (true) |
-| `MOTOR_x_INVERT`, `_TRIM_PCT`, `_FWD/REV_DEADBAND`, `_FWD/REV_MIN_DUTY` | false, 100, 10, 62 | Per motor. Command scale -255..255; duty scale 0..255 (8-bit PWM) |
+| `MOTOR_x_INVERT`, `_TRIM_PCT`, `_FWD/REV_DEADBAND`, `_FWD/REV_MIN_DUTY` | false, 100, 10, 200 | Per motor. Min duty 200 shrinks the usable range to 200..255. NVS may override 0..255 |
 | `DRIVE_ACCEL_PER_S` / `DRIVE_DECEL_PER_S` | 638 / 1275 | Command units per second. 0 to full takes 0.4 s |
 | `SERVOn_ENABLED`, `_PARK_US`, `_US_0DEG/_180DEG` | S1: on, park 1000, 1000/2000 (S2/S3: 1000/2000) | Per-servo calibration of 0..180 degrees, µs |
 | `SERVOn_SLEW_US_S`, `SERVOn_POKE_SLEW_US_S` | S1: 4000, 8000 µs/s | Proportional slew, and faster button-poke slew (0 = unlimited) |
 | `ARM_NEUTRAL_MAX` | 9 | Proportional arm must be at or below this (degrees) before LIVE |
 | `SERVO_START_DELAY_MS`, `SERVO_PARK_SLEW_US_S` | 500, 1000 | No pulses before this; slower rate when parking |
 | `PAIR_WINDOW_MS` | 10000 | How long the robot accepts pairing (10 s; raise to 30000 if that is too tight) |
-| `REF_ENABLED`, `REF_KEY` | **false**, 0xA5C3F00D | Ref is off until a box is in use. `REF_KEY` is a placeholder: **CHANGE BEFORE USE** (or pair with `pair_usb.py --newkey`, which stores a random key in NVS and overrides it) |
+| `REF_ENABLED`, `REF_KEY` | **true**, 0xA5C3F00D | Ref listening is on. `REF_KEY` is still a placeholder open item |
 | `REF_FIXED_MAC` | all zeros | Hard-wire the ref's MAC (disables USB pairing of the ref). Zeros = use the NVS pairing |
 | `REF_TIMEOUT_MS` | 1000 | Replaces `REF_LOSS_MS`. A silent ref does **not** stop play. Autonomous: ref silent this long = leave AUTO for STANDBY (fresh AUTO ON needed). Also sets TF_REF_LOST (information) |
 | `AUTONOMOUS_ENABLED` | true | Honour the ref's autonomous bit (placeholder: stand still, arm parked). false = ignore it |
@@ -562,8 +578,8 @@ arduino-cli monitor -p /dev/ttyACM0 -c baudrate=115200
 Leave the defaults as they are until you have measured them on the real hardware. All of these live in `config.h`.
 
 1. **Stick centre, invert and deadband.** Hands off at USB plug-in or reset so the boot sample can find the centre. Push up and right and confirm the remote serial `stk` line goes positive; flip `STICK_X_INVERT` / `STICK_Y_INVERT` if it does not. If a side of the stick never reaches a full ±255, widen `STICK_x_MIN` / `STICK_x_MAX` (or let auto-widen do it). If the robot creeps with your hand off the stick, raise `JOY_DEADBAND` (default 15 of 255).
-2. **Motor invert, trim, deadband and minimum duty, per direction.** With the wheels off the ground, find the command where each motor just starts, in each direction, and set `MOTOR_x_FWD_MIN_DUTY` / `_REV_MIN_DUTY` (default 62 of 255). Set the matching `_FWD_DEADBAND` / `_REV_DEADBAND` (default 10 of 255) so a centred stick is truly stopped. `MOTOR_x_INVERT` flips a motor that runs backwards; `MOTOR_x_TRIM_PCT` balances a side that is stronger than the other.
-3. **Arm park and poke pulse limits.** Defaults are park / 0 degrees = 1000 µs and 180 degrees (poke) = 2000 µs. Per-bot NVS calibration can override those endpoints.
-4. **Arm slew rates.** Defaults are 4000 µs/s for a proportional pot (`SERVO1_SLEW_US_S`) and 8000 µs/s for a button poke (`SERVO1_POKE_SLEW_US_S`). About 1000 µs is 90° on a typical hobby servo, so those are roughly 360°/s and 720°/s. Raise them if the arm feels sluggish; lower them if it slaps. Parking uses the slower `SERVO_PARK_SLEW_US_S` (1000).
+2. **Motor invert, trim, deadband and minimum duty, per direction.** With the wheels off the ground, find the command where each motor just starts, in each direction, and set `MOTOR_x_FWD_MIN_DUTY` / `_REV_MIN_DUTY` (default 200 of 255). Set the matching `_FWD_DEADBAND` / `_REV_DEADBAND` (default 10 of 255) so a centred stick is truly stopped. `MOTOR_x_INVERT` flips a motor that runs backwards; `MOTOR_x_TRIM_PCT` balances a side that is stronger than the other.
+3. **Arm park and poke pulse limits.** Defaults are park / 0 degrees = 500 µs and 180 degrees (poke) = 2500 µs. Per-bot NVS calibration can override those endpoints.
+4. **Arm slew rates.** Defaults are 8000 µs/s for a proportional pot (`SERVO1_SLEW_US_S`) and 16000 µs/s for a button poke (`SERVO1_POKE_SLEW_US_S`). Parking uses `SERVO_PARK_SLEW_US_S` (2000).
 5. **Trigger pot min/max** (`ARM_INPUT_POT`). Read the raw millivolts on the remote serial line at rest and fully pulled, and put those numbers in `ARM_POT_MIN` / `ARM_POT_MAX` (defaults 1200 / 1600 mV; typical rest is about 1.2 V and a full pull about 1.6 V). Calibrate per remote. Flip `ARM_POT_INVERT` if rest is the high end. `ARM_POT_DEADBAND` (8 of 255) ignores a slight squeeze at rest.
 6. **Robot battery reading against a meter.** After the 2.5 s settle, compare the robot serial with a meter on the cell. If it is consistently off by the same ratio, adjust the robot's `VBAT_DIVIDER_X1000` (default 2000 = a 1:1 divider). The remote is USB-powered and has no battery reading to trim. Then confirm the robot warn / cut / sleep thresholds still make sense under load.
