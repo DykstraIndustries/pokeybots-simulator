@@ -33,8 +33,13 @@ export function servoTargetFromArmUnits(arm: number, parkArm: boolean): number {
   return SERVO_MIN_US + (deg / 180) * (SERVO_MAX_US - SERVO_MIN_US);
 }
 
-export function slewServo(currentUs: number, targetUs: number, dt: number): number {
-  const maxDelta = SERVO_SLEW_US_PER_SEC * dt;
+export function slewServo(
+  currentUs: number,
+  targetUs: number,
+  dt: number,
+  rateUsPerSec = SERVO_SLEW_US_PER_SEC,
+): number {
+  const maxDelta = rateUsPerSec * dt;
   const delta = targetUs - currentUs;
   if (Math.abs(delta) <= maxDelta) return targetUs;
   return currentUs + Math.sign(delta) * maxDelta;

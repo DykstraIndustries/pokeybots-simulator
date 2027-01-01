@@ -246,7 +246,7 @@ export class AutonomousSandbox {
           <div class="telem-pill" data-telem="batt" tabindex="0">batt <strong>BS_OK</strong></div>
           <div class="telem-pill" data-telem="left" tabindex="0">left <strong>0</strong></div>
           <div class="telem-pill" data-telem="right" tabindex="0">right <strong>0</strong></div>
-          <div class="telem-pill" data-telem="arm" tabindex="0">arm <strong>0° · 1000 µs</strong></div>
+          <div class="telem-pill" data-telem="arm" tabindex="0">arm <strong>0° · 500 µs</strong></div>
           <div class="telem-pill" data-telem="park_arm" tabindex="0">park_arm <strong>true</strong></div>
         </div>
         <label class="battery">Simulated battery <span id="vbat-label"></span>

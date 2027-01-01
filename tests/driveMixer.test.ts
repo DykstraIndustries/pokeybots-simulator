@@ -49,7 +49,11 @@ describe("firmware arcade mixer", () => {
 
   it("applies motor deadband in firmware mode", () => {
     expect(motorCommand(5, "firmware")).toBe(0);
-    expect(motorCommand(102, "firmware")).toBeGreaterThan(0.18);
+    expect(motorCommand(10, "firmware")).toBe(0);
+    expect(motorCommand(11, "firmware")).toBeGreaterThan(200 / 255 - 0.01);
+    expect(motorCommand(11, "firmware")).toBeLessThan(210 / 255);
+    expect(motorCommand(255, "firmware")).toBeCloseTo(1);
+    expect(motorCommand(77, "firmware")).toBeGreaterThan(0.8);
   });
 
   it("explains the live firmware mix, deadband, and proportional scale", () => {

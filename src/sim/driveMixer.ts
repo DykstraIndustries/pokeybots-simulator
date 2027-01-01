@@ -3,6 +3,7 @@ import {
   DRIVE_ACCEL_PER_S,
   DRIVE_DECEL_PER_S,
   MOTOR_DEADBAND,
+  MOTOR_MIN_DUTY,
   STICK_DEADBAND,
   STICK_MAX,
 } from "./constants";
@@ -172,15 +173,19 @@ export function slewMotors(
   };
 }
 
-/** Convert slewed motor units into a −1…1 wheel command, with motor deadband. */
+/**
+ * Convert slewed motor units into a −1…1 wheel command.
+ * Firmware: |cmd| <= MOTOR_DEADBAND stops. Above that, (deadband, 255] maps onto
+ * (MIN_DUTY, 255].
+ */
 export function motorCommand(units: number, mode: DriveMode): number {
   if (mode === "easy") return clamp(units / STICK_MAX, -1, 1);
-  const live = applyDeadband(units, MOTOR_DEADBAND);
-  if (live === 0) return 0;
-  const mag = Math.abs(live) / STICK_MAX;
-  const minDuty = 0.18;
-  const mapped = minDuty + (1 - minDuty) * mag;
-  return Math.sign(live) * clamp(mapped, 0, 1);
+  const mag = Math.abs(units);
+  if (mag <= MOTOR_DEADBAND) return 0;
+  const span = STICK_MAX - MOTOR_MIN_DUTY;
+  const above = (span * (Math.min(mag, STICK_MAX) - MOTOR_DEADBAND)) / (STICK_MAX - MOTOR_DEADBAND);
+  const duty = MOTOR_MIN_DUTY + above;
+  return Math.sign(units) * clamp(duty / STICK_MAX, 0, 1);
 }
 
 /** Rounded firmware PWM for HUD / telemetry, still in −255…255. */

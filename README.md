@@ -62,7 +62,7 @@ AutoCommand auto_loop(const AutoState &s);
 void auto_end();
 ```
 
-`AutoState` provides `now_ms`, `since_ms`, `vbat_mv`, and `batt`. `AutoCommand` returns tank `left` / `right` as `int16_t` PWM (−255…255), servo S1 `arm` as `uint8_t` degrees (0 = park / 1000 µs, 180 = full poke / 2000 µs), and `park_arm`. S2 and S3 use the same 1000…2000 µs endpoints. Copy or download `autonomous.cpp` from the sandbox and drop it into the Arduino sketch.
+`AutoState` provides `now_ms`, `since_ms`, `vbat_mv`, and `batt`. `AutoCommand` returns tank `left` / `right` as `int16_t` PWM (−255…255), servo S1 `arm` as `uint8_t` degrees (0 = park / 500 µs, 180 = full poke / 2500 µs), and `park_arm`. S2 and S3 travel 500…2500 µs and park at 1500 µs. Motor commands at or below the deadband of 10 stop. Above that, duty starts at 200/255 and rises to 255. Copy or download `autonomous.cpp` from the sandbox and drop it into the Arduino sketch.
 
 Each robot has a corresponding guardian. Combined robot + guardian weight must stay under 1 lb (453.6 g). All robots have 2 wheels. Balloon pops are a chance, not a guarantee.
 

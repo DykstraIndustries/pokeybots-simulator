@@ -44,6 +44,8 @@ export const BASE_RADIUS = 2.6 * IN;
 
 export const STICK_DEADBAND = 15;
 export const MOTOR_DEADBAND = 10;
+/** Firmware MOTOR_*_MIN_DUTY. Commands above the deadband start here, then rise to 255. */
+export const MOTOR_MIN_DUTY = 200;
 export const STICK_MAX = 255;
 export const AUX_SCALE = 0.4;
 export const DRIVE_ACCEL_PER_S = 638;
@@ -52,19 +54,33 @@ export const DRIVE_DECEL_PER_S = 1275;
 export const REVERSE_THRESHOLD = -26;
 
 /**
- * Named S1 (and matching S2/S3) pulse endpoints.
- * Firmware: 0° = 1000 µs park, 180° = 2000 µs full travel.
+ * Named S1 pulse endpoints.
+ * Firmware: 0° = 500 µs park, 180° = 2500 µs full travel.
  * Change only this object when the bench mapping changes.
  */
 export const S1_PULSE_US = {
-  park: 1000,
-  full: 2000,
+  park: 500,
+  full: 2500,
+} as const;
+
+/** S2/S3 travel 500..2500 µs and park at center. */
+export const S2_S3_PULSE_US = {
+  min: 500,
+  park: 1500,
+  max: 2500,
 } as const;
 
 export const SERVO_MIN_US = S1_PULSE_US.park;
 export const SERVO_MAX_US = S1_PULSE_US.full;
 export const ARM_MAX_DEG = 180;
-export const SERVO_SLEW_US_PER_SEC = 4000;
+/** S1 proportional (pot / analog trigger) slew. */
+export const SERVO_SLEW_US_PER_SEC = 8000;
+/** S1 button-poke slew. */
+export const SERVO_POKE_SLEW_US_PER_SEC = 16000;
+/** Park moves on failsafe, kill, standby, and low battery. */
+export const SERVO_PARK_SLEW_US_PER_SEC = 2000;
+/** S2/S3 slew, both proportional and poke. */
+export const S2_S3_SLEW_US_PER_SEC = 4000;
 export const TRIGGER_LIVE_MAX = 50;
 
 export const ROUND_SECONDS = 180;

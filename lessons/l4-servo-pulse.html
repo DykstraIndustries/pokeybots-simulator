@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>L4 Servo Pulse Lab</title>
-    <script>window.S1_PULSE_US = { park: 1000, full: 2000 };</script>
+    <script>window.S1_PULSE_US = { park: 500, full: 2500 };</script>
     <style>
       :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
       body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
@@ -39,13 +39,13 @@
         <div class="card">
           <h2>Classroom task</h2>
           <ol>
-            <li>Park is 0° and 1000 µs.</li>
-            <li>A full poke is 180° and 2000 µs.</li>
+            <li>Park is 0° and 500 µs.</li>
+            <li>A full poke is 180° and 2500 µs.</li>
             <li>Finish <code>pulseUs(angle)</code> so the arm follows your code.</li>
             <li>Check 0°, 90°, and 180°.</li>
           </ol>
           <p>Guided start: the return line currently gives 0. Replace it with the pulse formula. Use integer math.</p>
-          <textarea id="code">// S1_PARK_US is 1000. S1_FULL_US is 2000.
+          <textarea id="code">// S1_PARK_US is 500. S1_FULL_US is 2500.
 int pulseUs(int angle) {
   return 0;
 }</textarea>
@@ -56,8 +56,8 @@ int pulseUs(int angle) {
       </div>
     </div>
     <script>
-      const PARK = (window.S1_PULSE_US && window.S1_PULSE_US.park) || 1000;
-      const FULL = (window.S1_PULSE_US && window.S1_PULSE_US.full) || 2000;
+      const PARK = (window.S1_PULSE_US && window.S1_PULSE_US.park) || 500;
+      const FULL = (window.S1_PULSE_US && window.S1_PULSE_US.full) || 2500;
       const SPAN = FULL - PARK;
       document.getElementById("intro").textContent =
         `S1 is a linear map: µs = ${PARK} + (${SPAN}/180)·angle. 0° parks at ${PARK} µs. 180° is a full poke at ${FULL} µs.`;
@@ -113,7 +113,7 @@ int pulseUs(int angle) {
         const wave = document.getElementById("wave");
         const wctx = wave.getContext("2d");
         wctx.fillStyle = "#14110d"; wctx.fillRect(0,0,wave.width,wave.height);
-        const pulseW = 40 + (pulse - PARK) * 0.14;
+        const pulseW = 40 + (pulse - PARK) * 0.07;
         wctx.strokeStyle = "#ffe066"; wctx.lineWidth = 2; wctx.beginPath();
         wctx.moveTo(10, 110); wctx.lineTo(40, 110); wctx.lineTo(40, 36); wctx.lineTo(40+pulseW, 36);
         wctx.lineTo(40+pulseW, 110); wctx.lineTo(400, 110); wctx.stroke();
