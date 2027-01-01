@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const constants = readFileSync(resolve(root, "src/sim/constants.ts"), "utf8");
-const park = Number(constants.match(/park:\s*(\d+)/)?.[1] ?? 1000);
-const full = Number(constants.match(/full:\s*(\d+)/)?.[1] ?? 2000);
+const park = Number(constants.match(/park:\s*(\d+)/)?.[1] ?? 500);
+const full = Number(constants.match(/full:\s*(\d+)/)?.[1] ?? 2500);
 writeFileSync(
   resolve(root, "lessons/s1-pulse.js"),
   `/** Generated from src/sim/constants.ts S1_PULSE_US. */\nwindow.S1_PULSE_US = { park: ${park}, full: ${full} };\n`,

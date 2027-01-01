@@ -622,7 +622,7 @@ export class RobotBuilder {
     } else if (id === "height") {
       effect.textContent = `Taller robots clear more cubes. Height ${formatInMm(robot.heightIn)}.`;
     } else if (id === "arm") {
-      effect.textContent = "A longer arm reaches farther and is easier to block.";
+      effect.textContent = "A longer arm reaches farther and is easier to block. S1 parks at 0° / 500 µs and pokes at 180° / 2500 µs.";
     } else if (id === "drive") {
       effect.textContent = "Drag the speed arrow, the weight on the robot, the clearance gap, or the grip patch. Turning and torque follow those choices.";
     } else if (id === "balloons") {

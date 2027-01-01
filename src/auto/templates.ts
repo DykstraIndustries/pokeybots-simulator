@@ -74,16 +74,17 @@ AutoCommand auto_loop(const AutoState &s) {
   if (s.batt == BS_CUT || s.batt == BS_SLEEP) {
     return c;
   }
-  if (s.since_ms < 2200) {
+  // Min duty 200 starts the motors near 200/255, so PWM 115 reaches the balloon in about 1.15 s.
+  if (s.since_ms < 1150) {
     c.left = 115;
     c.right = 115;
     c.park_arm = true;
-  } else if (s.since_ms < 2800) {
+  } else if (s.since_ms < 1850) {
     c.left = 0;
     c.right = 0;
     c.arm = 180;
     c.park_arm = false;
-  } else if (s.since_ms < 4200) {
+  } else if (s.since_ms < 3250) {
     c.left = -102;
     c.right = -102;
     c.park_arm = true;
@@ -110,16 +111,17 @@ AutoCommand auto_loop(const AutoState &s) {
   if (s.batt == BS_CUT || s.batt == BS_SLEEP) {
     return c;
   }
-  if (s.since_ms < 1800) {
+  // Min duty 200 starts the motors near 200/255, so PWM 122 covers 3 ft in about 1.1 s.
+  if (s.since_ms < 1100) {
     c.left = 122;
     c.right = 122;
     c.park_arm = true;
-  } else if (s.since_ms < 2600) {
+  } else if (s.since_ms < 2000) {
     c.left = 0;
     c.right = 0;
     c.arm = 180;
     c.park_arm = false;
-  } else if (s.since_ms < 3850) {
+  } else if (s.since_ms < 2650) {
     c.left = 128;
     c.right = -128;
     c.park_arm = true;
@@ -171,7 +173,7 @@ AutoCommand poke(uint32_t startMs, uint32_t durationMs, const AutoState &s) {
   if (s.since_ms >= startMs && s.since_ms < startMs + durationMs) {
     c.left = POKE_PWM;
     c.right = POKE_PWM;
-    c.arm = 180;          // 180 deg = 2000 us full poke (S1_PULSE_US)
+    c.arm = 180;          // 180 deg = 2500 us full poke (S1_PULSE_US)
     c.park_arm = false;
   }
   return c;
@@ -206,15 +208,16 @@ AutoCommand auto_loop(const AutoState &s) {
   if (s.batt == BS_CUT || s.batt == BS_SLEEP) {
     return c;
   }
-  if (s.since_ms < 900) {
+  // Min duty 200 starts the motors near 200/255, so this arc and approach use shorter times.
+  if (s.since_ms < 600) {
     c.left = 71;
     c.right = 133;
     c.park_arm = true;
-  } else if (s.since_ms < 1800) {
+  } else if (s.since_ms < 1200) {
     c.left = 107;
     c.right = 107;
     c.park_arm = true;
-  } else if (s.since_ms < 2600) {
+  } else if (s.since_ms < 2000) {
     c.left = 0;
     c.right = 0;
     c.arm = 180;

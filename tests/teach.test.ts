@@ -60,11 +60,11 @@ describe("teaching utilities", () => {
     expect(csv).toContain("Green");
   });
 
-  it("converts S1 degrees to the real 1000–2000 µs pulse", () => {
-    expect(servoPulseUs(0)).toBe(1000);
-    expect(servoPulseUs(180)).toBe(2000);
+  it("converts S1 degrees to the real 500–2500 µs pulse", () => {
+    expect(servoPulseUs(0)).toBe(500);
+    expect(servoPulseUs(180)).toBe(2500);
     expect(servoPulseUs(90)).toBe(1500);
-    expect(servoPulseUs(18)).toBe(Math.round(1000 + 18 * 1000 / 180));
+    expect(servoPulseUs(18)).toBe(Math.round(500 + 18 * 2000 / 180));
   });
 
   it("flags missing comments without treating the checklist as a compiler", () => {

@@ -147,12 +147,12 @@ describe("autonomous C++ runner", () => {
     `;
     const parked = loopOnce(source, 10);
     expect(parked.park_arm).toBe(true);
-    expect(servoTargetFromArmUnits(parked.arm, parked.park_arm)).toBe(1000);
+    expect(servoTargetFromArmUnits(parked.arm, parked.park_arm)).toBe(500);
 
     const poking = loopOnce(source, 80);
     expect(poking.park_arm).toBe(false);
     expect(poking.arm).toBe(180);
-    expect(servoTargetFromArmUnits(poking.arm, poking.park_arm)).toBe(2000);
+    expect(servoTargetFromArmUnits(poking.arm, poking.park_arm)).toBe(2500);
     expect(servoTargetFromArmUnits(90, false)).toBe(1500);
   });
 

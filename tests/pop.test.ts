@@ -41,8 +41,8 @@ function pose(kind: WeaponPose["kind"], tipX: number): WeaponPose {
 
 describe("pop chance and rules", () => {
   it("keeps S1 endpoints in the named constant", () => {
-    expect(S1_PULSE_US.park).toBe(1000);
-    expect(S1_PULSE_US.full).toBe(2000);
+    expect(S1_PULSE_US.park).toBe(500);
+    expect(S1_PULSE_US.full).toBe(2500);
   });
 
   it("requires a brace for a needle pop and raises chance on a square hit", () => {

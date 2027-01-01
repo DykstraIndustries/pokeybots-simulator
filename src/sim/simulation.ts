@@ -17,6 +17,9 @@ import {
   ROUND_SECONDS,
   SERVO_MAX_US,
   SERVO_MIN_US,
+  SERVO_PARK_SLEW_US_PER_SEC,
+  SERVO_POKE_SLEW_US_PER_SEC,
+  SERVO_SLEW_US_PER_SEC,
   SIM_DT,
   TURN_SCALE,
   WHEELBASE,
@@ -537,7 +540,7 @@ export class Simulation {
     if (inner.disabled) {
       inner.motors = { left: 0, right: 0 };
       inner.target = { left: 0, right: 0 };
-      inner.servoUs = slewServo(inner.servoUs, SERVO_MIN_US, dt);
+      inner.servoUs = slewServo(inner.servoUs, SERVO_MIN_US, dt, SERVO_PARK_SLEW_US_PER_SEC);
       body.setLinearVelocity(Vec2(0, 0));
       body.setAngularVelocity(0);
       return;
@@ -595,7 +598,14 @@ export class Simulation {
         : input.tank
           ? servoTargetFromArmUnits(input.tank.arm, input.tank.parkArm)
           : servoTargetUs(inner.trigger);
-    inner.servoUs = slewServo(inner.servoUs, servoTarget, dt);
+    const parking = input.tank ? input.tank.parkArm : inner.cfg.weapon !== "needle" && inner.trigger <= 0;
+    const proportional = !input.tank && inner.trigger > 0 && inner.trigger < 1;
+    const servoRate = parking
+      ? SERVO_PARK_SLEW_US_PER_SEC
+      : proportional
+        ? SERVO_SLEW_US_PER_SEC
+        : SERVO_POKE_SLEW_US_PER_SEC;
+    inner.servoUs = slewServo(inner.servoUs, servoTarget, dt, servoRate);
 
     const p = body.getPosition();
     if (

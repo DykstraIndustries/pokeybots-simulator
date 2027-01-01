@@ -44,7 +44,7 @@ function fakeRobot(partial: Partial<RobotState> & Pick<RobotState, "index" | "x"
     disabled: false,
     weapon: "needle",
     armLength: 0.08,
-    servoUs: 2000,
+    servoUs: 2500,
     trigger: 1,
     motors: { left: 0, right: 0, arm: 100, targetLeft: 0, targetRight: 0 },
     score: 0,

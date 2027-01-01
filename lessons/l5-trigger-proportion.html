@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>L5 Trigger-to-Servo Proportion</title>
-    <script>window.S1_PULSE_US = { park: 1000, full: 2000 };</script>
+    <script>window.S1_PULSE_US = { park: 500, full: 2500 };</script>
     <style>
       :root { color-scheme: dark; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
       body { margin: 0; background: #14180f; color: #f4efe4; padding: 16px; }
@@ -29,7 +29,7 @@
     <div class="wrap">
       <p><a href="./index.html">Lesson hub</a></p>
       <h1>L5 · Trigger-to-Servo Proportion <span class="badge">7.RP.A.1–2</span></h1>
-      <p>The trigger pot goes from 0 to 255. Firmware maps it with a direct proportion: arm = pot × 180 / 255. Then the pulse uses 1000…2000 µs.</p>
+      <p>The trigger pot goes from 0 to 255. Firmware maps it with a direct proportion: arm = pot × 180 / 255. Then the pulse uses 500…2500 µs.</p>
       <div class="grid">
         <div class="card">
           <h2>Live arm preview</h2>
@@ -59,8 +59,8 @@
       </div>
     </div>
     <script>
-      const PARK = (window.S1_PULSE_US && window.S1_PULSE_US.park) || 1000;
-      const FULL = (window.S1_PULSE_US && window.S1_PULSE_US.full) || 2000;
+      const PARK = (window.S1_PULSE_US && window.S1_PULSE_US.park) || 500;
+      const FULL = (window.S1_PULSE_US && window.S1_PULSE_US.full) || 2500;
       function expected(pot) { return pot * 180 / 255; }
       function pulseUs(angle) { return Math.round(PARK + angle * (FULL - PARK) / 180); }
       function runSubset(src, pot) {
