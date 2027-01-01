@@ -23,6 +23,7 @@
 #include "link.h"
 #include "pairing.h"
 #include "serialcfg.h"
+#include "wdt.h"
 #include "status_rgb.h"
 
 #if DEBUG_SERIAL || USB_PAIR_ENABLED
@@ -73,7 +74,7 @@ int8_t   g_refuse_slot = -1;            // a TAKE was refused: flash that pixel 
 uint32_t g_refuse_until = 0;
 [[maybe_unused]] uint32_t g_last_dbg = 0;
 
-const UsbPairHooks USB_HOOKS = {"ref", 0, ref_get_key, ref_usb_set_peer, ref_new_key};
+const UsbPairHooks USB_HOOKS = {"ref", 0, ref_get_key, ref_usb_set_peer, ref_new_key, nullptr};
 
 bool configured(uint8_t i) { return IDS[i] != 0; }
 
@@ -495,6 +496,7 @@ void setup() {
       REF_OVERRIDE_ENABLED ? "enabled" : "disabled");
   DBG("[ref] start: link %s, channel %d. Pins: REF board rev 0.3 (config.h)\n", ok ? "ok" : "FAILED", WIFI_CHANNEL);
   Serial.print("PokeyBots ref. Type HELP for TEST/CAL.\n");
+  loop_wdt_begin();
   if (!ok) {
     // Cannot talk to the robots: show it on the overall pixel (solid red) and stay quiet on the air.
     leds_set(REF_LED_OVERALL, C_RED);
@@ -505,6 +507,7 @@ void setup() {
 }
 
 void loop() {
+  loop_wdt_feed();
   const uint32_t now = millis();
 #if USB_PAIR_ENABLED
   serialcfg_poll_line(now, pair_usb_line);
@@ -518,6 +521,17 @@ void loop() {
   tx_tick(now);
 #if REF_UART_PAIR_ENABLED
   pair_uart_poll(now);
+#endif
+#if REF_UART_PAIR_ENABLED
+  {
+    static uint8_t last_pair = 0;
+    const uint8_t pr = pair_uart_result(now);
+    if (pr != last_pair) {
+      last_pair = pr;
+      if (pr == 1) Serial.print("[pair] J7 ok\n");
+      else if (pr == 2) Serial.print("[pair] J7 failed\n");
+    }
+  }
 #endif
   leds_update(now);
 #if DEBUG_SERIAL

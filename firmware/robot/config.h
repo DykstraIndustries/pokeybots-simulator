@@ -11,8 +11,7 @@
 // Example: {0x98, 0x3D, 0xAE, 0xAC, 0x3A, 0x88}
 #define REMOTE_FIXED_MAC {0x00, 0x00, 0x00, 0x00, 0x00, 0x00}
 
-// Wi-Fi channel for ESP-NOW (1..13). Must match the remote. Use different
-// channels for groups of robots if the room is crowded.
+// Wi-Fi channel for ESP-NOW (1..11, US). Must match the controller and ref.
 #define WIFI_CHANNEL 1
 
 // ---------------------------------------------------------------- debug
@@ -114,7 +113,7 @@
 #define LEDC_CH_SERVO2  3
 #define LEDC_CH_SERVO3  4
 //      channel 5 spare
-#define MOTOR_PWM_FREQ_HZ 20000
+#define MOTOR_PWM_FREQ_HZ 20000   // keep 20 kHz; 1-4 kHz is worth a later bench test for low-speed torque
 #define MOTOR_PWM_BITS    8           // 8-bit: ledcWrite takes 0..255 directly (256 = always on)
 #define SERVO_PWM_FREQ_HZ 50
 #define SERVO_PWM_BITS    14          // 20 ms / 16384 = 1.22 us per count
@@ -133,15 +132,21 @@
 #define MOTOR_A_TRIM_PCT      100
 #define MOTOR_A_FWD_DEADBAND  10      // of 255
 #define MOTOR_A_REV_DEADBAND  10      // of 255
-#define MOTOR_A_FWD_MIN_DUTY  62      // of 255
-#define MOTOR_A_REV_MIN_DUTY  62      // of 255
+// Bench test: motors need at least 200/255 to start. The usable duty range shrinks to 200..255.
+#define MOTOR_A_FWD_MIN_DUTY  200     // of 255
+#define MOTOR_A_REV_MIN_DUTY  200     // of 255
 
 #define MOTOR_B_INVERT        false
 #define MOTOR_B_TRIM_PCT      100
 #define MOTOR_B_FWD_DEADBAND  10      // of 255
 #define MOTOR_B_REV_DEADBAND  10      // of 255
-#define MOTOR_B_FWD_MIN_DUTY  62      // of 255
-#define MOTOR_B_REV_MIN_DUTY  62      // of 255
+#define MOTOR_B_FWD_MIN_DUTY  200     // of 255
+#define MOTOR_B_REV_MIN_DUTY  200     // of 255
+
+// Optional breakaway kick: about 40 ms at a higher duty when starting from standstill. Off by default.
+#define MOTOR_BREAKAWAY_ENABLED 0
+#define MOTOR_BREAKAWAY_MS      40
+#define MOTOR_BREAKAWAY_DUTY    230   // of 255, used only while the kick is active
 
 // Slew limits, command units per second (255 = full scale).
 // 638 -> 0 to full in 0.4 s. Decel applies when slowing or reversing (1275 -> 0.2 s).
@@ -160,13 +165,12 @@
 // low battery, pairing). Calibrate on the real servo.
 // Old PokeyBots arm for reference: ~544 us (write 0) retracted, ~1460 us (write 89) poked.
 #define SERVO1_ENABLED   true     // S1 = ARM
-#define SERVO1_PARK_US   1000
-// Teaching note: a standard hobby servo turns its full 0..180 deg over 1000..2000 us.
-// S1 uses that full range: 0 deg = 1000 us (park / retracted), 180 deg = 2000 us (full poke).
-#define SERVO1_US_0DEG   1000     // S1 at 0 deg: park / retracted
-#define SERVO1_US_180DEG 2000     // S1 at 180 deg: full poke
-#define SERVO1_SLEW_US_S 4000     // slew limit for a proportional (pot) arm, us per second (0 = unlimited)
-#define SERVO1_POKE_SLEW_US_S 8000 // faster slew for a button poke (0 / 180 steps), us per second (0 = unlimited)
+#define SERVO1_PARK_US   500
+// S1: 0 deg = 500 us (park / fully retracted), 180 deg = 2500 us (full poke).
+#define SERVO1_US_0DEG   500      // S1 at 0 deg: park / retracted
+#define SERVO1_US_180DEG 2500     // S1 at 180 deg: full poke
+#define SERVO1_SLEW_US_S 8000     // ~2x old rate so travel time stays similar over the wider pulse range
+#define SERVO1_POKE_SLEW_US_S 16000
 // Rule of thumb: 1000 us of pulse is roughly 90 deg on a typical hobby servo, so 4000 us/s ~ 360 deg/s.
 // With a proportional arm (remote flag CF_ARM_PROPORTIONAL) the robot also waits for the arm
 // command to be at rest (<= ARM_NEUTRAL_MAX degrees) before going LIVE, like the drive sticks.
@@ -174,17 +178,17 @@
 
 #define SERVO2_ENABLED   false    // S2 (GPIO8): off until something is plugged in
 #define SERVO2_PARK_US   1500     // centre
-#define SERVO2_US_0DEG   1000     // standard full travel: 1000 us at 0 deg ...
-#define SERVO2_US_180DEG 2000     // ... 2000 us at 180 deg (90 deg = 1500 us)
-#define SERVO2_SLEW_US_S 2000
-#define SERVO2_POKE_SLEW_US_S 2000
+#define SERVO2_US_0DEG   500
+#define SERVO2_US_180DEG 2500
+#define SERVO2_SLEW_US_S 4000
+#define SERVO2_POKE_SLEW_US_S 4000
 
 #define SERVO3_ENABLED   false    // S3 (GPIO21): off by default, twitches during the boot log
 #define SERVO3_PARK_US   1500     // centre
-#define SERVO3_US_0DEG   1000
-#define SERVO3_US_180DEG 2000
-#define SERVO3_SLEW_US_S 2000
-#define SERVO3_POKE_SLEW_US_S 2000
+#define SERVO3_US_0DEG   500
+#define SERVO3_US_180DEG 2500
+#define SERVO3_SLEW_US_S 4000
+#define SERVO3_POKE_SLEW_US_S 4000
 
 // Hard pulse limits applied to everything.
 #define SERVO_MIN_US 500
@@ -193,7 +197,7 @@
 // Servo pulses start this long after boot (power settles, boot log done) and
 // go straight to park; parking moves (failsafe, standby, low battery) use the slower rate.
 #define SERVO_START_DELAY_MS  500
-#define SERVO_PARK_SLEW_US_S  1000
+#define SERVO_PARK_SLEW_US_S  2000
 
 // ---------------------------------------------------------------- link / safety
 // No valid packet for this long -> stop motors, park servos. 300..500 ms.
@@ -264,12 +268,13 @@ enum LowBattMode : uint8_t {
   LOWBATT_WARN_THEN_CUT,  // WARN, then stop motors + park servos at CUT
   LOWBATT_CUT_AND_SLEEP,  // as above, then deep sleep at SLEEP (bare cells)
 };
-#define LOWBATT_MODE LOWBATT_WARN_THEN_CUT
+#define LOWBATT_MODE LOWBATT_CUT_AND_SLEEP
+#define LOWBATT_SLEEP_DELAY_MS 3000   // after a latched cut, deep-sleep unless pairing is active
 
 #define VBAT_WARN_MV   3450
 #define VBAT_CUT_MV    3300   // under load
 #define VBAT_SLEEP_MV  3200
-#define VBAT_HYST_MV   200    // cut releases at CUT + HYST (and warn at WARN + HYST/2)
+#define VBAT_HYST_MV   200    // warn releases at WARN + HYST/2; a cut stays latched until power cycle
 #define VBAT_FILTER_MS 2000   // must stay past a threshold this long to change state
 // Below this the reading is treated as "no cell" (USB bench, SW1 off): no action.
 #define VBAT_PRESENT_MIN_MV 2500
@@ -283,6 +288,8 @@ enum LowBattMode : uint8_t {
 #define VBAT_SAMPLE_MS     20
 
 static_assert(ROBOT_ID >= 1 && ROBOT_ID <= 254, "ROBOT_ID must be 1..254");
+static_assert(WIFI_CHANNEL >= 1 && WIFI_CHANNEL <= 11, "WIFI_CHANNEL must be 1..11 (US)");
+#define LOOP_WDT_TIMEOUT_MS 3000   // longer than the 5 ms I2C timeout and the 10 ms ref poll
 
 // ---------------------------------------------------------------- pin checks (all profiles)
 namespace robot_pins {

@@ -22,6 +22,9 @@ static void load_defaults() {
   s_cal.servo_us_180[1] = SERVO2_US_180DEG;
   s_cal.servo_us_0[2] = SERVO3_US_0DEG;
   s_cal.servo_us_180[2] = SERVO3_US_180DEG;
+  s_cal.servo_park[0] = SERVO1_PARK_US;
+  s_cal.servo_park[1] = SERVO2_PARK_US;
+  s_cal.servo_park[2] = SERVO3_PARK_US;
   s_cal.vbat_div_x1000 = VBAT_DIVIDER_X1000;
 }
 
@@ -43,7 +46,7 @@ void cal_begin() {
   const uint8_t rid = s_prefs.getUChar("rid", 0);
   if (rid >= 1 && rid <= 254) s_id = rid;
   const uint8_t ch = s_prefs.getUChar("ch", 0);
-  if (ch >= 1 && ch <= 13) s_ch = ch;
+  if (ch >= 1 && ch <= 11) s_ch = ch;
   if (!s_prefs.isKey("calok")) return;
   s_cal.motor_a_invert = s_prefs.getBool("ainv", s_cal.motor_a_invert);
   s_cal.motor_b_invert = s_prefs.getBool("binv", s_cal.motor_b_invert);
@@ -57,6 +60,9 @@ void cal_begin() {
   s_cal.servo_us_180[1] = clamp_us(s_prefs.getUShort("s2f", s_cal.servo_us_180[1]));
   s_cal.servo_us_0[2] = clamp_us(s_prefs.getUShort("s3z", s_cal.servo_us_0[2]));
   s_cal.servo_us_180[2] = clamp_us(s_prefs.getUShort("s3f", s_cal.servo_us_180[2]));
+  s_cal.servo_park[0] = clamp_us(s_prefs.getUShort("s1p", s_cal.servo_us_0[0]));
+  s_cal.servo_park[1] = clamp_us(s_prefs.getUShort("s2p", s_cal.servo_park[1]));
+  s_cal.servo_park[2] = clamp_us(s_prefs.getUShort("s3p", s_cal.servo_park[2]));
   s_cal.vbat_div_x1000 = s_prefs.getUShort("vdiv", s_cal.vbat_div_x1000);
   if (s_cal.vbat_div_x1000 < 1000) s_cal.vbat_div_x1000 = VBAT_DIVIDER_X1000;
 }
@@ -72,6 +78,7 @@ void cal_set(const RobotCal &c) {
   for (uint8_t i = 0; i < 3; i++) {
     s_cal.servo_us_0[i] = clamp_us(s_cal.servo_us_0[i]);
     s_cal.servo_us_180[i] = clamp_us(s_cal.servo_us_180[i]);
+    s_cal.servo_park[i] = clamp_us(s_cal.servo_park[i]);
   }
 }
 
@@ -89,6 +96,9 @@ bool cal_save() {
   s_prefs.putUShort("s2f", s_cal.servo_us_180[1]);
   s_prefs.putUShort("s3z", s_cal.servo_us_0[2]);
   s_prefs.putUShort("s3f", s_cal.servo_us_180[2]);
+  s_prefs.putUShort("s1p", s_cal.servo_park[0]);
+  s_prefs.putUShort("s2p", s_cal.servo_park[1]);
+  s_prefs.putUShort("s3p", s_cal.servo_park[2]);
   s_prefs.putUShort("vdiv", s_cal.vbat_div_x1000);
   return true;
 }
@@ -108,7 +118,7 @@ void cal_set_robot_id(uint8_t id) {
 }
 
 void cal_set_wifi_channel(uint8_t ch) {
-  if (ch < 1 || ch > 13) return;
+  if (ch < 1 || ch > 11) return;
   s_ch = ch;
   s_prefs.putUChar("ch", ch);
 }

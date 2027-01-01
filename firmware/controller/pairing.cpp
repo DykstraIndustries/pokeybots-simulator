@@ -68,7 +68,7 @@ uint32_t get32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8)
 uint8_t my_id() { return s_hooks.current_id ? s_hooks.current_id() : s_hooks.id; }
 
 void send_frame(uint8_t type, uint8_t id, uint32_t nonce, uint32_t key) {
-  uint8_t f[FRAME_LEN];
+  uint8_t f[FRAME_LEN] = {0};       // bytes 20..21 stay 0; CRC is written at 22..23
   f[0] = SYNC1; f[1] = SYNC2; f[2] = FRAME_VER; f[3] = type; f[4] = s_hooks.role; f[5] = id;
   memcpy(f + 6, s_my_mac, 6);
   put32(f + 12, key);

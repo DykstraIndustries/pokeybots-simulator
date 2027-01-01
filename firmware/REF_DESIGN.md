@@ -1,6 +1,6 @@
 # REF_DESIGN.md: referee board notes (DRAFT)
 
-Status: design notes plus draft firmware. **Nothing here has been run on hardware.** Robot, remote and ref compile on core 3.3.13 with `--warnings all`, 0 warnings. The ref pins follow Cara's REF board rev 0.1 (`PINMAP.md` in Robotics/Referee). Ref box firmware, pin map and LED table: `README.md`, "Ref box". The owner's answers to the earlier questions are applied (see section 6 for what is still open). This file holds:
+Status: design notes plus draft firmware. **Nothing here has been run on hardware.** Robot, remote and ref compile on core 3.3.13 with `--warnings all`, 0 warnings. The ref pins follow the REF board rev 0.3 pin map (`ref_PINMAP.md`). J7 pairing is enabled. `REF_KEY` remains a placeholder open item. Ref box firmware, pin map and LED table: `README.md`, "Ref box". The owner's answers to the earlier questions are applied (see section 6 for what is still open). This file holds:
 
 1. USB pairing (feasibility and what was built)
 2. Ref commands on the robot (packet, state machine, silent-ref rule, autonomous)

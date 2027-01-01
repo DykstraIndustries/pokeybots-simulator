@@ -16,9 +16,9 @@ the same NVS keys:
 Robot Rev E / E.1 / E.1a has no serial header (GPIO20/21 are motor B DIR and S3), so it keeps
 wireless and USB only (`BOARD_HAS_UART_PAIR 0`).
 
-**USB pairing reminder.** `tools/pair_usb.py` now prints a banner at start: **UNPLUG THE SERVOS
-BEFORE PAIRING OVER USB.** On laptop USB the servos and the DRV8833 are powered at about 4.5 V
-through D1, and the cell is being charged.
+**USB pairing reminder.** On Rev 1.0c with SW1 OFF, Option A keeps the motors and servos off
+when the robot is running on USB. Older carriers can still power servos from laptop USB, so
+unplug servos on those boards. The firmware holds outputs off while pairing.
 
 ## 2. The cable
 
@@ -35,8 +35,10 @@ Cara jr. locked J7 as the same order on every board: **1 +3V3, 2 TX, 3 RX, 4 GND
 | Board | TX | RX | Status |
 |---|---|---|---|
 | Robot r1.0 / Rev E.2 | GPIO21 (D6) | GPIO20 (D7) | enabled by the board profile |
-| Ref rev 0.2 | GPIO21 (D6) | GPIO8 (D8) | **provisional, OFF** (`REF_UART_PAIR_ENABLED 0`) |
-| Remote Rev 0.5 (paused, may move) | GPIO7 (D5) | GPIO20 (D7) | **provisional, OFF** (`REMOTE_UART_PAIR_ENABLED 0`) |
+| Ref rev 0.3 | GPIO21 (D6) | GPIO8 (D8) | enabled (`REF_UART_PAIR_ENABLED 1`), four ports on a 74HC4052 |
+| Controller rev 0.6a | GPIO7 (D5) | GPIO20 (D7) | enabled (`CONTROLLER_UART_PAIR_ENABLED 1`) |
+
+Rev 1.0c has no BOOT-button wireless pairing window from a pixel board: GPIO9 drives the status pixel, so the BOOT button is not read. Re-pair over J7 or USB.
 
 GPIO21 carries the ROM boot log at reset, so every receiver discards everything it gets in the
 first 500 ms after boot (`UARTPAIR_BOOT_IGNORE_MS`). The ref never uses GPIO9 for RX; GPIO9 stays
@@ -56,7 +58,8 @@ unused and high.
 | 6-11 | sender's Wi-Fi STA MAC |
 | 12-15 | ref key (ref OFFER only), else 0 |
 | 16-19 | exchange nonce n1 of the initiator |
-| 20-21 | CRC-16/CCITT-FALSE over bytes 2..19 |
+| 20-21 | reserved, sent as 0 |
+| 22-23 | CRC-16/CCITT-FALSE over bytes 2..19 |
 
 The initiator (remote, or the ref on one mux port) starts; the robot answers:
 

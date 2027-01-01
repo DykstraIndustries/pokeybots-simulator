@@ -8,7 +8,7 @@ NVS. No radio, no pairing window, and the robot holds its outputs off while it i
   tools/pair_usb.py ROBOT_PORT OTHER_PORT [--newkey] [--dry-run]
 
   ROBOT_PORT  serial port of the robot (e.g. /dev/ttyACM0 or COM5)
-  OTHER_PORT  serial port of the remote or the ref box (the script reads which it is)
+  OTHER_PORT  serial port of the controller (role controller or remote) or the ref box
   --newkey    ref only: make the ref generate a fresh random key, and give it to the robot
   --dry-run   read both boards and print what would be done; write nothing
 
@@ -72,10 +72,11 @@ def main():
     a = ap.parse_args()
 
     print("=" * 72)
-    print("  UNPLUG THE SERVOS BEFORE PAIRING OVER USB.")
-    print("  On laptop USB the servos and the DRV8833 are powered at about 4.5 V")
-    print("  through D1, and the cell is being charged. The firmware holds the")
-    print("  outputs off while pairing, but a servo left connected can still twitch.")
+    print("  USB PAIRING.")
+    print("  On Rev 1.0c with SW1 OFF, Option A keeps the motors and servos off")
+    print("  when the robot is running on USB. Older carriers can still power the")
+    print("  servos and DRV8833 from laptop USB, so unplug servos on those boards.")
+    print("  The firmware holds the outputs off while pairing.")
     print("=" * 72)
 
     ports = []
@@ -88,10 +89,10 @@ def main():
 
         if robot["role"] != "robot":
             sys.exit("First port is a %s, not a robot. Order: ROBOT_PORT OTHER_PORT." % robot["role"])
-        if other["role"] not in ("remote", "ref"):
-            sys.exit("Second port must be a remote or a ref box, not a %s." % other["role"])
-        if other["role"] == "remote" and other["id"] != robot["id"]:
-            sys.exit("ROBOT_ID mismatch: robot is %d, remote is %d. Fix ROBOT_ID in the remote's config.h." % (robot["id"], other["id"]))
+        if other["role"] not in ("remote", "controller", "ref"):
+            sys.exit("Second port must be a controller or a ref box, not a %s." % other["role"])
+        if other["role"] in ("remote", "controller") and other["id"] != robot["id"]:
+            sys.exit("ROBOT_ID mismatch: robot is %d, controller is %d. Set both ids with the flasher or @CFG." % (robot["id"], other["id"]))
         if a.newkey and other["role"] != "ref":
             sys.exit("--newkey only applies when pairing with a ref.")
 
@@ -99,10 +100,10 @@ def main():
             print("dry run: would store each board's MAC in the other. Nothing written.")
             return
 
-        if other["role"] == "remote":
+        if other["role"] in ("remote", "controller"):
             ask(rp, "@PAIR SET remote %d %s" % (robot["id"], other["mac"]), "@PAIR OK")
             ask(op, "@PAIR SET robot %d %s" % (robot["id"], robot["mac"]), "@PAIR OK")
-            print("Paired robot %d with the remote." % robot["id"])
+            print("Paired robot %d with the controller." % robot["id"])
         else:
             key = other["key"]
             if a.newkey:

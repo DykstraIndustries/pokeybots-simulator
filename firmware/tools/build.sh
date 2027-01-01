@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FQBN="esp32:esp32:XIAO_ESP32C3:CDCOnBoot=default"
-for f in protocol.h usbpair.h pairing.h pairing.cpp status_rgb.h; do
+for f in protocol.h usbpair.h pairing.h pairing.cpp status_rgb.h wdt.h; do
   for d in controller ref; do
     if ! cmp -s "robot/$f" "$d/$f"; then
       echo "ERROR: robot/$f and $d/$f differ. Copy one over the other." >&2

@@ -25,6 +25,7 @@ struct UsbPairHooks {
   bool        (*get_key)(uint32_t &key);                       // ref only (else nullptr): current key
   const char *(*set_peer)(const char *peer_role, uint8_t id, const uint8_t mac[6], bool has_key, uint32_t key);
   const char *(*new_key)(uint32_t &key);                       // ref only (else nullptr)
+  uint8_t     (*get_id)();                                    // runtime id; nullptr = use id
 };
 
 static inline bool usbpair_parse_mac(const char *s, uint8_t out[6]) {
@@ -53,7 +54,8 @@ static inline void usbpair_handle(const UsbPairHooks &h, char *args) {
     const bool has_key = h.get_key != nullptr && h.get_key(key);
     char kbuf[12];
     if (has_key) snprintf(kbuf, sizeof kbuf, "%08lx", (unsigned long)key); else snprintf(kbuf, sizeof kbuf, "-");
-    Serial.printf("@PAIR INFO role=%s id=%u mac=%02x:%02x:%02x:%02x:%02x:%02x key=%s\n", h.role, (unsigned)h.id,
+    const uint8_t id = h.get_id ? h.get_id() : h.id;
+    Serial.printf("@PAIR INFO role=%s id=%u mac=%02x:%02x:%02x:%02x:%02x:%02x key=%s\n", h.role, (unsigned)id,
                   mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], kbuf);
   } else if (strcmp(cmd, "SET") == 0) {
     const char *peer_role = strtok_r(nullptr, " ", &save);

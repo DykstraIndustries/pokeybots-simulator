@@ -8,7 +8,8 @@
 #include <Arduino.h>
 
 // ---------------------------------------------------------------- identity
-#define WIFI_CHANNEL 1             // must match the robots (use 1, 6 or 11)
+#define WIFI_CHANNEL 1             // must match the robots (1..11, US)
+#define LOOP_WDT_TIMEOUT_MS 3000
 // Shared REF key. CHANGE BEFORE USE. The NVS key (tools/pair_usb.py --newkey) overrides this one.
 #define REF_KEY 0xA5C3F00Du
 // The 4 robot slots: robot_id per slot (0 = slot unused: no packets, LED off). Slot i is robot
@@ -113,6 +114,7 @@
 
 // ---------------------------------------------------------------- compile-time checks
 #define REF_ROBOTS 4
+static_assert(WIFI_CHANNEL >= 1 && WIFI_CHANNEL <= 11, "WIFI_CHANNEL must be 1..11 (US)");
 static_assert(REF_LED_COUNT == REF_ROBOTS + 2, "REF_LED_COUNT: 4 robot pixels + overall + AUTO");
 static_assert(REF_LED_OVERALL == 4 && REF_LED_AUTO == 5, "LED index: robots 0..3, overall 4, AUTO 5");
 static_assert(REF_LED_BRIGHT_PCT >= 1 && REF_LED_BRIGHT_PCT <= 100, "REF_LED_BRIGHT_PCT is 1..100");

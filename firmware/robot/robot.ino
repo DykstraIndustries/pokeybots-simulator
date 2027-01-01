@@ -24,6 +24,7 @@
 #include "pixel.h"
 #include "cal.h"
 #include "serialcfg.h"
+#include "wdt.h"
 
 #if !ARDUINO_USB_CDC_ON_BOOT
 #error "Set Tools > USB CDC On Boot = Enabled. With it disabled, Serial uses UART0 on GPIO20/21 (motor B DIR and S3)."
@@ -45,7 +46,7 @@ static uint32_t g_sleep_at = 0;     // non-zero: deep sleep scheduled at this mi
 #if USB_PAIR_ENABLED
 static bool     g_usb_hold = false; // a host is pairing us over USB: outputs held off until the time below
 static uint32_t g_usb_hold_until = 0;
-static const UsbPairHooks USB_HOOKS = {"robot", ROBOT_ID, nullptr, link_usb_set_peer, nullptr};
+static const UsbPairHooks USB_HOOKS = {"robot", ROBOT_ID, nullptr, link_usb_set_peer, nullptr, link_robot_id};
 #endif
 
 // Serial-pairing (UART) eligibility: only while the robot is in STANDBY with outputs off and has
@@ -54,7 +55,8 @@ static uint32_t g_last_live_ms = 0;
 static bool     g_live_seen = false;
 #if UART_PAIR_ENABLED
 bool uart_pair_eligible(uint32_t now) {
-  if (g_state != RS_STANDBY) return false;
+  // STANDBY and LOWBATT_CUT both have outputs off, so J7 pairing is safe in either.
+  if (g_state != RS_STANDBY && g_state != RS_LOWBATT_CUT) return false;
   if (g_out.motors_enabled) return false;
   if (g_live_seen && now - g_last_live_ms < UART_PAIR_NO_LIVE_MS) return false;
   return true;
@@ -106,9 +108,11 @@ void setup() {
   DBG("[boot] board %s\n", BOARD_NAME);
   DBG("[boot] PokeyBots robot, ROBOT_ID %d, proto v%d, failsafe %d ms\n", cal_robot_id(), PROTO_VERSION, FAILSAFE_MS);
   Serial.print("PokeyBots robot. Type HELP for TEST/CAL.\n");
+  loop_wdt_begin();
 }
 
 void loop() {
+  loop_wdt_feed();
   const uint32_t now = millis();
 
   link_poll(g_cs, now);
@@ -148,11 +152,33 @@ void loop() {
     link_send_telemetry(g_state, battery_state(), battery_mv(), g_cs, safety_telem_flags(g_cs, g_out, now));
   }
 
-  if (battery_sleep_requested() && g_sleep_at == 0) {
-    g_sleep_at = now + 300;  // let a few telemetry packets go out first
-    DBG("[batt] below %d mV: sleeping in 300 ms\n", VBAT_SLEEP_MV);
+#if USB_PAIR_ENABLED
+  const bool pairing_now = link_pairing_active(now) || g_usb_hold || pair_uart_busy() || serialcfg_hold();
+#else
+  const bool pairing_now = link_pairing_active(now) || pair_uart_busy();
+#endif
+  if (battery_sleep_requested() && !pairing_now) {
+    if (g_sleep_at == 0) {
+      g_sleep_at = now + LOWBATT_SLEEP_DELAY_MS;
+      DBG("[batt] cut latched: sleeping in %d ms unless pairing\n", LOWBATT_SLEEP_DELAY_MS);
+    }
+  } else if (pairing_now) {
+    g_sleep_at = 0;   // never sleep while USB or J7 pairing is active
   }
   if (g_sleep_at != 0 && (int32_t)(now - g_sleep_at) >= 0) enter_deep_sleep();
+
+#if UART_PAIR_ENABLED
+  {
+    static uint8_t last_pair = 0;
+    const uint8_t pr = pair_uart_result(now);
+    if (pr != last_pair) {
+      last_pair = pr;
+      if (pr == 1) Serial.print("[pair] J7 ok\n");
+      else if (pr == 2) Serial.print("[pair] J7 failed\n");
+      else if (pr == 3) Serial.print("[pair] J7 ok, robot id changed\n");
+    }
+  }
+#endif
 
   pixel_update(now, g_state, pair_uart_result(now),
                (g_cs.flags & CF_DESK) && !g_cs.ref_heard);

@@ -7,6 +7,7 @@
 #include "battery.h"
 #include "arm.h"
 #include "drive.h"
+#include "link.h"
 #include "serialcfg.h"
 
 static char s_buf[96];
@@ -25,19 +26,20 @@ static void hold(uint32_t now) {
 static void print_cal() {
   const RobotCal &c = cal_get();
   Serial.printf("@CFG CAL robot_id=%u ch=%u ainv=%d binv=%d afmn=%d armn=%d bfmn=%d brmn=%d "
-                "s1z=%u s1f=%u s2z=%u s2f=%u s3z=%u s3f=%u vdiv=%u\n",
+                "s1z=%u s1f=%u s1p=%u s2z=%u s2f=%u s2p=%u s3z=%u s3f=%u s3p=%u vdiv=%u\n",
                 cal_robot_id(), cal_wifi_channel(),
                 c.motor_a_invert ? 1 : 0, c.motor_b_invert ? 1 : 0,
                 c.motor_a_fwd_min, c.motor_a_rev_min, c.motor_b_fwd_min, c.motor_b_rev_min,
-                c.servo_us_0[0], c.servo_us_180[0], c.servo_us_0[1], c.servo_us_180[1],
-                c.servo_us_0[2], c.servo_us_180[2], c.vbat_div_x1000);
+                c.servo_us_0[0], c.servo_us_180[0], c.servo_park[0],
+                c.servo_us_0[1], c.servo_us_180[1], c.servo_park[1],
+                c.servo_us_0[2], c.servo_us_180[2], c.servo_park[2], c.vbat_div_x1000);
 }
 
 static void print_help() {
   Serial.print("HELP  TEST  CAL  SAVE  RESET\n");
   Serial.print("CAL SET ainv|binv 0|1\n");
-  Serial.print("CAL SET afmn|armn|bfmn|brmn 0..255   (compiled min duty default 62)\n");
-  Serial.print("CAL SET s1z|s1f|s2z|s2f|s3z|s3f microseconds\n");
+  Serial.print("CAL SET afmn|armn|bfmn|brmn 0..255   (compiled min duty default 200)\n");
+  Serial.print("CAL SET s1z|s1f|s1p|s2z|s2f|s2p|s3z|s3f|s3p microseconds\n");
   Serial.print("CAL SET vdiv 2000 for VBAT/2\n");
   Serial.print("@CFG INFO | SET id N | SET ch N | CAL GET | CAL SET key value | CAL SAVE | CAL RESET\n");
 }
@@ -56,6 +58,9 @@ static bool apply_key(const char *key, int val) {
   else if (strcmp(key, "s2f") == 0) c.servo_us_180[1] = (uint16_t)val;
   else if (strcmp(key, "s3z") == 0) c.servo_us_0[2] = (uint16_t)val;
   else if (strcmp(key, "s3f") == 0) c.servo_us_180[2] = (uint16_t)val;
+  else if (strcmp(key, "s1p") == 0) c.servo_park[0] = (uint16_t)val;
+  else if (strcmp(key, "s2p") == 0) c.servo_park[1] = (uint16_t)val;
+  else if (strcmp(key, "s3p") == 0) c.servo_park[2] = (uint16_t)val;
   else if (strcmp(key, "vdiv") == 0) c.vbat_div_x1000 = (uint16_t)val;
   else return false;
   cal_set(c);
@@ -75,8 +80,8 @@ static void handle_cfg(char *args, uint32_t now) {
     const char *v = strtok_r(nullptr, " ", &save);
     if (!k || !v) { Serial.print("@CFG ERR usage: SET id|ch N\n"); return; }
     const int n = atoi(v);
-    if (strcmp(k, "id") == 0 && n >= 1 && n <= 254) { cal_set_robot_id((uint8_t)n); Serial.print("@CFG OK\n"); }
-    else if (strcmp(k, "ch") == 0 && n >= 1 && n <= 13) { cal_set_wifi_channel((uint8_t)n); Serial.print("@CFG OK reboot\n"); }
+    if (strcmp(k, "id") == 0 && n >= 1 && n <= 254) { link_set_robot_id((uint8_t)n); Serial.print("@CFG OK\n"); }
+    else if (strcmp(k, "ch") == 0 && n >= 1 && n <= 11) { cal_set_wifi_channel((uint8_t)n); Serial.print("@CFG OK reboot\n"); }
     else Serial.print("@CFG ERR bad SET\n");
   } else if (strcmp(cmd, "CAL") == 0) {
     const char *sub = strtok_r(nullptr, " ", &save);

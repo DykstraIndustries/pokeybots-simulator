@@ -31,11 +31,23 @@ Controllers bind to robots by MAC stored in NVS. J7 cable pairing is on for cont
 
 ## Servos
 
-S1: 0° = 1000 µs, 180° = 2000 µs, park = 1000 µs. S2/S3 stay 1000..2000 µs.
+S1: 0° = 500 µs, 180° = 2500 µs, park = 500 µs. S2/S3: 500..2500 µs, park at center 1500 µs. Slew rates are about 2× the old values so travel time stays similar.
 
 ## Calibration
 
-Serial `HELP` / `TEST` / `CAL` / `SAVE`, and the browser configurator `@CFG` commands, store per-bot NVS values: motor direction and min-duty, servo µs limits, trigger pot min/max, VBAT trim. Compiled `MOTOR_*_MIN_DUTY` defaults stay 62.
+Serial `HELP` / `TEST` / `CAL` / `SAVE`, and the browser configurator `@CFG` commands, store per-bot NVS values: motor direction and min-duty, servo µs limits and park, trigger pot min/max, VBAT trim. Compiled `MOTOR_*_MIN_DUTY` defaults are 200. NVS can override 0..255. The usable duty range shrinks to 200..255.
+
+## Battery and watchdog
+
+A low-battery cut latches until power cycle. Default mode is cut-and-sleep after 3 s, unless USB or J7 pairing is active. After a valid cell has been seen, a reading below `VBAT_PRESENT_MIN_MV` is treated as low battery. USB-only bench use with no cell still works. Each sketch feeds a 3 s loop watchdog.
+
+## Wi-Fi
+
+Channels are clamped to 1..11 (US). Country code is US with 802.11d off. TX power is not raised.
+
+## Open items
+
+`BOARD_PROFILE` default, the provisional MODE mapping, and the placeholder `REF_KEY` are unchanged.
 
 ## Status pixel colours
 

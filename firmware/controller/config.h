@@ -6,7 +6,8 @@
 
 // ---------------------------------------------------------------- identity
 #define ROBOT_ID 1                 // compiled default; NVS "rid" overrides at runtime
-#define WIFI_CHANNEL 1             // compiled default; NVS "ch" overrides at runtime
+#define WIFI_CHANNEL 1             // compiled default 1..11 US; NVS "ch" overrides at runtime
+#define LOOP_WDT_TIMEOUT_MS 3000
 #define ROBOT_FIXED_MAC {0x00, 0x00, 0x00, 0x00, 0x00, 0x00}
 
 // ---------------------------------------------------------------- debug

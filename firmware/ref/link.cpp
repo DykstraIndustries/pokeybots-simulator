@@ -113,6 +113,14 @@ bool ref_link_begin() {
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
   esp_wifi_set_ps(WIFI_PS_NONE);
+  {
+    wifi_country_t country = {};
+    country.cc[0] = 'U'; country.cc[1] = 'S'; country.cc[2] = '\0';
+    country.schan = 1;
+    country.nchan = 11;
+    country.policy = WIFI_COUNTRY_POLICY_MANUAL;
+    esp_wifi_set_country(&country);
+  }
   esp_wifi_set_channel(serialcfg_wifi_channel(), WIFI_SECOND_CHAN_NONE);
   if (esp_now_init() != ESP_OK) return false;
   esp_now_register_recv_cb(on_recv);

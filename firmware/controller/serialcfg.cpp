@@ -29,7 +29,7 @@ static void handle_cfg(char *args) {
     if (!k || !v) { Serial.print("@CFG ERR SET\n"); return; }
     const int n = atoi(v);
     if (strcmp(k, "id") == 0 && n >= 1 && n <= 254) { nvs_set_robot_id((uint8_t)n); Serial.print("@CFG OK\n"); }
-    else if (strcmp(k, "ch") == 0 && n >= 1 && n <= 13) { nvs_set_wifi_channel((uint8_t)n); Serial.print("@CFG OK reboot\n"); }
+    else if (strcmp(k, "ch") == 0 && n >= 1 && n <= 11) { nvs_set_wifi_channel((uint8_t)n); Serial.print("@CFG OK reboot\n"); }
     else Serial.print("@CFG ERR bad SET\n");
   } else if (strcmp(cmd, "CAL") == 0) {
     const char *sub = strtok_r(nullptr, " ", &save);

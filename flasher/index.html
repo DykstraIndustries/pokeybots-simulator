@@ -44,7 +44,7 @@
         <p>After flashing, connect again at 115200 baud. This writes ROBOT_ID, Wi-Fi channel, and NVS calibration.</p>
         <div class="row">
           <label>ROBOT_ID <input id="rid" type="number" min="1" max="254" value="1" /></label>
-          <label>Wi-Fi channel <input id="ch" type="number" min="1" max="13" value="1" /></label>
+          <label>Wi-Fi channel <input id="ch" type="number" min="1" max="11" value="1" /></label>
         </div>
         <div id="robot-cal" class="cal">
           <h3>Robot calibration</h3>
@@ -53,20 +53,24 @@
             <label>Motor B invert <input id="binv" type="checkbox" /></label>
           </div>
           <div class="row">
-            <label>A fwd min duty <input id="afmn" type="number" min="0" max="255" value="62" /></label>
-            <label>A rev min duty <input id="armn" type="number" min="0" max="255" value="62" /></label>
-            <label>B fwd min duty <input id="bfmn" type="number" min="0" max="255" value="62" /></label>
-            <label>B rev min duty <input id="brmn" type="number" min="0" max="255" value="62" /></label>
+            <label>A fwd min duty <input id="afmn" type="number" min="0" max="255" value="200" /></label>
+            <label>A rev min duty <input id="armn" type="number" min="0" max="255" value="200" /></label>
+            <label>B fwd min duty <input id="bfmn" type="number" min="0" max="255" value="200" /></label>
+            <label>B rev min duty <input id="brmn" type="number" min="0" max="255" value="200" /></label>
           </div>
-          <p class="hint">Compiled min-duty default stays 62. A per-bot NVS override is optional until battery bench testing.</p>
+          <p class="hint">Compiled min-duty default is 200. Bench testing found the motors need at least 200/255 to start, so the usable range shrinks to 200..255. NVS can still override 0..255.</p>
           <div class="row">
-            <label>S1 0° µs <input id="s1z" type="number" value="1000" /></label>
-            <label>S1 180° µs <input id="s1f" type="number" value="2000" /></label>
-            <label>S2 0° µs <input id="s2z" type="number" value="1000" /></label>
-            <label>S2 180° µs <input id="s2f" type="number" value="2000" /></label>
-            <label>S3 0° µs <input id="s3z" type="number" value="1000" /></label>
-            <label>S3 180° µs <input id="s3f" type="number" value="2000" /></label>
+            <label>S1 0° µs <input id="s1z" type="number" value="500" /></label>
+            <label>S1 180° µs <input id="s1f" type="number" value="2500" /></label>
+            <label>S1 park µs <input id="s1p" type="number" value="500" /></label>
+            <label>S2 0° µs <input id="s2z" type="number" value="500" /></label>
+            <label>S2 180° µs <input id="s2f" type="number" value="2500" /></label>
+            <label>S2 park µs <input id="s2p" type="number" value="1500" /></label>
+            <label>S3 0° µs <input id="s3z" type="number" value="500" /></label>
+            <label>S3 180° µs <input id="s3f" type="number" value="2500" /></label>
+            <label>S3 park µs <input id="s3p" type="number" value="1500" /></label>
           </div>
+          <p class="hint">S1 parks at 500 µs so the arm fully retracts on KILL, E-STOP, failsafe, standby, low battery, and boot. S2/S3 park at center, 1500 µs.</p>
           <label>VBAT divider ×1000 <input id="vdiv" type="number" value="2000" /></label>
         </div>
         <div id="ctrl-cal" class="cal hidden">
