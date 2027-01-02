@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pokeybots 3D prototype</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="view"></div>
+    <div id="hud">
+      <div id="fps">FPS —</div>
+      <div class="row">
+        <button id="camera" type="button">Camera: orbit</button>
+        <button id="quality" type="button">Quality: high</button>
+        <button id="player2" type="button">Robot 2: AI</button>
+      </div>
+      <p id="help">
+        WASD + Space drives robot 0. C switches orbit and follow cameras. Q toggles low quality.
+        P lets player 2 drive robot 2 with the arrow keys. The 2D sim still runs the match.
+      </p>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
