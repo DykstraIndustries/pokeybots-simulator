@@ -361,8 +361,20 @@ class Prototype {
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = !low && mesh.castShadow;
-      mesh.receiveShadow = !low && mesh.receiveShadow;
+      mesh.castShadow = !low && mesh.geometry.type !== "PlaneGeometry";
+      mesh.receiveShadow = !low && mesh.geometry.type === "PlaneGeometry";
+      const current = mesh.material;
+      if (Array.isArray(current) || !(current instanceof THREE.MeshStandardMaterial || current instanceof THREE.MeshLambertMaterial)) {
+        return;
+      }
+      const map = current.map;
+      const color = `#${current.color.getHexString()}`;
+      current.dispose();
+      mesh.material = map
+        ? low
+          ? new THREE.MeshLambertMaterial({ map })
+          : new THREE.MeshStandardMaterial({ map, roughness: 0.95 })
+        : this.material(color);
     });
     this.resize();
     this.syncHud();
