@@ -1,0 +1,7 @@
+html, body { margin: 0; height: 100%; background: #10160e; color: #f4efe4; font-family: "Trebuchet MS", sans-serif; }
+#view, canvas { display: block; width: 100%; height: 100%; }
+#hud { position: fixed; left: 12px; top: 12px; max-width: 520px; background: rgba(16, 22, 14, 0.78); border: 1px solid #8a6232; border-radius: 10px; padding: 10px 12px; }
+#fps { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+button { color: #1d2418; background: #efe3cc; border: 2px solid #b08958; border-radius: 8px; padding: 6px 10px; }
+#help { margin: 8px 0 0; color: #d8ccb4; font-size: 14px; }

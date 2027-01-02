@@ -8,16 +8,20 @@
     "dev": "vite",
     "build": "tsc --noEmit && node scripts/sync-lesson-constants.mjs && vite build && node scripts/copy-lessons.mjs",
     "build:standalone": "npm run build && node scripts/build-standalone.mjs",
+    "build:proto3d": "tsc --noEmit && vite build --config vite.proto3d.config.ts",
+    "package:proto3d": "node scripts/package-proto3d.mjs",
     "package": "node scripts/package-deliverables.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "planck": "^1.4.2"
+    "planck": "^1.4.2",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
